@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Trinity University student support case management service">
+  <title>{% block title %}Student Support{% endblock %} | Trinity University</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <span class="site-brand">Trinity University | Student Support</span>
+      <nav class="site-nav" aria-label="Main navigation">
+        {# The server must supply navigation with authenticated role and authorised links.
+           Do not infer privileges from a browser-supplied role. #}
+
+        {% if navigation is defined and navigation %}
+          {% if navigation.is_authenticated %}
+            {% if navigation.role == 'student' %}
+              {% set links = navigation.student_links | default([]) %}
+            {% elif navigation.role == 'staff' %}
+              {% set links = navigation.staff_links | default([]) %}
+            {% elif navigation.role == 'administrator' %}
+              {% set links = navigation.admin_links | default([]) %}
+            {% else %}
+              {% set links = [] %}
+            {% endif %}
+          {% else %}
+            {% set links = navigation.guest_links | default([]) %}
+          {% endif %}
+          {% for link in links %}
+            <a href="{{ url_for(link.endpoint) }}"{% if request.endpoint == link.endpoint %} aria-current="page"{% endif %}>{{ link.label }}</a>
+          {% endfor %}
+        {% endif %}
+      </nav>
+      {% if navigation is defined and navigation and navigation.is_authenticated and navigation.logout_endpoint is defined and navigation.logout_endpoint and csrf_token is defined %}
+        <form action="{{ url_for(navigation.logout_endpoint) }}" method="post" class="logout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline">Sign out</button>
+        </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <main id="main-content" class="site-main" tabindex="-1">
+    <div class="container page-section">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-messages" aria-label="Notifications">
+            {% for category, message in messages %}
+              {% if category == 'success' %}
+                {% set alert_class = 'alert-success' %}
+              {% elif category in ['error', 'danger'] %}
+                {% set alert_class = 'alert-error' %}
+              {% elif category == 'warning' %}
+                {% set alert_class = 'alert-warning' %}
+              {% else %}
+                {% set alert_class = 'alert-info' %}
+              {% endif %}
+              <div class="alert {{ alert_class }}" role="status">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; Trinity University. Student Support Service.</p>
+    </div>
+  </footer>
+  {% block footer_content %}{% endblock %}
+</body>
+</html>
