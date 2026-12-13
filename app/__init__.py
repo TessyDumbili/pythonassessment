@@ -45,6 +45,9 @@ def create_app():
     )
 
     app.config.from_object(Config)
+    from .db import init_app as init_database
+
+    init_database(app)
 
     #application secret validation
     if not app.config.get("SECRET_KEY"):
