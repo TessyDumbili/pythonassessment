@@ -1,0 +1,21 @@
+# Virtual environment
+.venv/
+venv/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# SQLite database
+instance/*.db
+instance/*.db-wal
+instance/*.db-shm
+instance/*.db-journal
+
+# Python cache
+__pycache__/
+*.pyc
+
+# PyCharm
+.idea/
