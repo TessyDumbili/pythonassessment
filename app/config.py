@@ -105,6 +105,11 @@ class Config:
         "INITIAL_ADMIN_SETUP_SECRET"
     )
 
+    PUBLIC_BASE_URL = os.environ.get(
+        "PUBLIC_BASE_URL",
+        "http://127.0.0.1:5000"
+    ).rstrip("/")
+
     # SMTP configuration
     SMTP_HOST = os.environ.get("SMTP_HOST")
 
