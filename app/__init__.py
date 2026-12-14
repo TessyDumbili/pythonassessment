@@ -2,26 +2,21 @@
 TESTIMONY DUMBILI - 2608552
 Trinity University
 COM-7033 Student Support Case Management System
-
 Flask application factory.
 """
 
 from pathlib import Path
 
-from flask import Flask
+from flask import Flask, render_template
 
-from flask_login import LoginManager
+from flask_login import LoginManager, current_user
 
-from flask_wtf.csrf import (
-    CSRFProtect,
-    CSRFError
-)
+from flask_wtf.csrf import CSRFProtect
 
 from .config import Config
 
 
 login_manager = LoginManager()
-
 csrf = CSRFProtect()
 
 
@@ -31,9 +26,7 @@ def create_app():
     project_root = Path(__file__).resolve().parent.parent
 
     template_directory = project_root / "templates"
-
     static_directory = project_root / "static"
-
     instance_directory = project_root / "instance"
 
     # Create instance directory
@@ -59,7 +52,6 @@ def create_app():
     secret_key = app.config.get("SECRET_KEY")
 
     if not secret_key or len(secret_key) < 32:
-
         raise RuntimeError(
             "SECRET_KEY must be configured "
             "with at least 32 characters."
@@ -73,7 +65,6 @@ def create_app():
     expected_instance = instance_directory.resolve()
 
     if database_path.parent != expected_instance:
-
         raise RuntimeError(
             "SQLite database must be stored "
             "inside the instance directory."
@@ -98,7 +89,85 @@ def create_app():
     login_manager.login_message_category = "warning"
 
     # Initialize CSRF protection
-    csrf.init_app(app)
+    from .security.csrf import init_csrf
+
+    init_csrf(app, csrf)
+
+    # Authentication imports
+    from .security.access import User
+
+    from .security.sessions import init_session_controls
+
+    from .services.auth_service import get_active_user
+
+    from .routes.auth import auth_bp
+
+    # Flask-Login user loader
+    @login_manager.user_loader
+    def load_user(user_id):
+
+        try:
+            user_id = int(user_id)
+
+        except (TypeError, ValueError):
+            return None
+
+        user_data = get_active_user(user_id)
+
+        if user_data is None:
+            return None
+
+        return User(user_data)
+
+    # Register authentication routes
+    app.register_blueprint(auth_bp)
+
+    # Initialize session controls
+    init_session_controls(app)
+
+    # Role-based navigation
+    @app.context_processor
+    def inject_navigation():
+
+        guest_links = [
+            {
+                "label": "Login",
+                "endpoint": "auth.login"
+            },
+            {
+                "label": "Student Registration",
+                "endpoint": "auth.register_student_route"
+            },
+            {
+                "label": "Staff Registration",
+                "endpoint": "auth.register_staff_route"
+            }
+        ]
+
+        dashboard_links = [
+            {
+                "label": "Dashboard",
+                "endpoint": "auth.dashboard"
+            }
+        ]
+
+        navigation = {
+            "is_authenticated": current_user.is_authenticated,
+            "role": (
+                current_user.role
+                if current_user.is_authenticated
+                else None
+            ),
+            "guest_links": guest_links,
+            "student_links": dashboard_links,
+            "staff_links": dashboard_links,
+            "admin_links": dashboard_links,
+            "logout_endpoint": "auth.logout"
+        }
+
+        return {
+            "navigation": navigation
+        }
 
     # Security response headers
     @app.after_request
@@ -142,9 +211,7 @@ def create_app():
         # Prevent sensitive dynamic responses from being cached
         if not response.direct_passthrough:
 
-            if not response.headers.get(
-                "Cache-Control"
-            ):
+            if not response.headers.get("Cache-Control"):
 
                 response.headers[
                     "Cache-Control"
@@ -162,18 +229,23 @@ def create_app():
             413
         )
 
-    # CSRF error
-    @app.errorhandler(CSRFError)
-    def handle_csrf_error(error):
+    # Access denied error
+    @app.errorhandler(403)
+    def access_denied(error):
 
         return (
-            "Your request could not be verified. "
-            "Please refresh the page and try again.",
-            400
+            "You do not have permission "
+            "to access this page.",
+            403
         )
 
-    # Authentication routes, user loader,
-    # and session controls will be connected
-    # in the authentication development stages.
+    # Page not found error
+    @app.errorhandler(404)
+    def page_not_found(error):
+
+        return (
+            "The requested page could not be found.",
+            404
+        )
 
     return app

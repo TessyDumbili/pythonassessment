@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Login{% endblock %}
+
+{% block content %}
+
+<section class="page-section">
+
+    <div class="form-card">
+
+        <!-- Login Heading -->
+        <div class="card-header">
+
+            <div>
+
+                <h1>Login</h1>
+
+                <p class="page-intro">
+                    Welcome to Trinity University Student Support.
+                    Sign in to access your account.
+                </p>
+
+            </div>
+
+        </div>
+
+        <!-- Login Errors -->
+        {% if errors.get("general") %}
+
+            <div class="alert alert-error" role="alert">
+                {{ errors["general"] }}
+            </div>
+
+        {% endif %}
+
+        <!-- Login Form -->
+        <form
+            method="POST"
+            action="{{ url_for('auth.login') }}"
+        >
+
+            <!-- CSRF Protection -->
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
+            <!-- Email Address -->
+            <div class="form-group">
+
+                <label for="email">
+                    Email Address
+                    <span class="required-marker">*</span>
+                </label>
+
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="Enter your email address"
+                    autocomplete="username"
+                    maxlength="254"
+                    value="{{ form_data.get('email', '') }}"
+                    required
+                    autofocus
+                >
+
+            </div>
+
+            <!-- Password -->
+            <div class="form-group">
+
+                <label for="password">
+                    Password
+                    <span class="required-marker">*</span>
+                </label>
+
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Enter your password"
+                    autocomplete="current-password"
+                    required
+                >
+
+            </div>
+
+            <!-- Login Button -->
+            <div class="form-actions">
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
+                    Sign In
+                </button>
+
+            </div>
+
+        </form>
+
+        <!-- Account Information -->
+        <div class="section-spacing">
+
+            <p class="text-muted">
+                Student, staff and administrator accounts
+                use the same secure login.
+            </p>
+
+            <p class="text-muted">
+                Staff accounts must be approved by an
+                administrator before access is granted.
+            </p>
+
+            <p class="text-muted">
+                Accounts are temporarily locked for
+                15 minutes after five failed login attempts.
+            </p>
+
+            <p>
+                <a href="{{ url_for('auth.register_student_route') }}">
+                    Create Student Account
+                </a>
+            </p>
+
+            <p>
+                <a href="{{ url_for('auth.register_staff_route') }}">
+                    Register as Staff
+                </a>
+            </p>
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

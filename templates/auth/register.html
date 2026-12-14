@@ -1,0 +1,301 @@
+{# Extends the shared layout so this page uses the site's header and styling. #}
+{% extends "base.html" %}
+
+{# Sets the browser title according to the registration type. #}
+{% block title %}
+
+    {% if registration_type == "student" %}
+        Student Registration
+    {% else %}
+        Staff Registration
+    {% endif %}
+
+{% endblock %}
+
+{# Adds the registration page content to the shared layout. #}
+{% block content %}
+
+<section class="page-section">
+
+    <div class="form-card">
+
+        <!-- Displays the heading and information for the selected registration type. -->
+        {% if registration_type == "student" %}
+
+            <h1>Student Registration</h1>
+
+            <p class="page-intro">
+                Create your Trinity University
+                Student Support account.
+            </p>
+
+        {% else %}
+
+            <h1>Staff Registration</h1>
+
+            <p class="page-intro">
+                Register for access to the Trinity University
+                Student Support Case Management System.
+            </p>
+
+            <!-- Explains that staff accounts need administrator approval. -->
+            <div class="alert alert-info" role="status">
+                Staff accounts remain pending until an
+                administrator approves the registration.
+            </div>
+
+        {% endif %}
+
+        <!-- Shows a general validation error returned by the server. -->
+        {% if errors.get("general") %}
+
+            <div class="alert alert-error" role="alert">
+                {{ errors["general"] }}
+            </div>
+
+        {% endif %}
+
+        <!-- Sends the registration details to the current registration route. -->
+        <form method="POST" action="{{ request.path }}">
+
+            <!-- Adds a CSRF token so the server can verify the form submission. -->
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
+            <!-- Collects the user's name and displays any name validation error. -->
+            <div class="form-group">
+
+                <label for="full_name">
+                    Full Name
+                    <span class="required-marker">*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="full_name"
+                    name="full_name"
+                    maxlength="150"
+                    autocomplete="name"
+                    value="{{ form_data.get('full_name', '') }}"
+                    required
+                    {% if errors.get("full_name") %}
+                        aria-invalid="true"
+                        aria-describedby="full-name-error"
+                    {% endif %}
+                >
+
+                {% if errors.get("full_name") %}
+
+                    <span
+                        id="full-name-error"
+                        class="form-error"
+                        role="alert"
+                    >
+                        {{ errors["full_name"] }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <!-- Collects the email address and displays any email validation error. -->
+            <div class="form-group">
+
+                <label for="email">
+                    Email Address
+                    <span class="required-marker">*</span>
+                </label>
+
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    maxlength="254"
+                    autocomplete="email"
+                    value="{{ form_data.get('email', '') }}"
+                    required
+                    {% if errors.get("email") %}
+                        aria-invalid="true"
+                        aria-describedby="email-error"
+                    {% endif %}
+                >
+
+                {% if errors.get("email") %}
+
+                    <span
+                        id="email-error"
+                        class="form-error"
+                        role="alert"
+                    >
+                        {{ errors["email"] }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <!-- Collects a new password and displays any password validation error. -->
+            <div class="form-group">
+
+                <label for="password">
+                    Password
+                    <span class="required-marker">*</span>
+                </label>
+
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    minlength="12"
+                    maxlength="128"
+                    autocomplete="new-password"
+                    required
+                    {% if errors.get("password") %}
+                        aria-invalid="true"
+                        aria-describedby="password-error"
+                    {% endif %}
+                >
+
+                <!-- Shows the password length requirement to the user. -->
+                <p class="help-text">
+                    Your password must contain between
+                    12 and 128 characters.
+                </p>
+
+                {% if errors.get("password") %}
+
+                    <span
+                        id="password-error"
+                        class="form-error"
+                        role="alert"
+                    >
+                        {{ errors["password"] }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <!-- Collects the password confirmation and displays any matching error. -->
+            <div class="form-group">
+
+                <label for="confirm_password">
+                    Confirm Password
+                    <span class="required-marker">*</span>
+                </label>
+
+                <input
+                    type="password"
+                    id="confirm_password"
+                    name="confirm_password"
+                    autocomplete="new-password"
+                    required
+                    {% if errors.get("confirm_password") %}
+                        aria-invalid="true"
+                        aria-describedby="confirm-password-error"
+                    {% endif %}
+                >
+
+                {% if errors.get("confirm_password") %}
+
+                    <span
+                        id="confirm-password-error"
+                        class="form-error"
+                        role="alert"
+                    >
+                        {{ errors["confirm_password"] }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <!-- Shows the one-time setup option only when the server allows it. -->
+            {% if registration_type == "staff"
+                  and initial_admin_setup_available %}
+
+                <div class="action-panel section-spacing">
+
+                    <h2>Initial Administrator Setup</h2>
+
+                    <p class="help-text">
+                        This option is available only during
+                        the first system setup.
+                    </p>
+
+                    <div class="checkbox-group">
+
+                        <input
+                            type="checkbox"
+                            id="initial_admin_setup"
+                            name="initial_admin_setup"
+                            value="1"
+                        >
+
+                        <label for="initial_admin_setup">
+                            Request initial administrator setup
+                        </label>
+
+                    </div>
+
+                    <!-- Collects the setup credential without displaying its value. -->
+                    <div class="form-group">
+
+                        <label for="setup_secret">
+                            Setup Credential
+                        </label>
+
+                        <input
+                            type="password"
+                            id="setup_secret"
+                            name="setup_secret"
+                            autocomplete="off"
+                        >
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+            <!-- Submits the student or staff registration form. -->
+            <div class="form-actions">
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
+
+                    {% if registration_type == "student" %}
+                        Create Student Account
+                    {% else %}
+                        Submit Staff Registration
+                    {% endif %}
+
+                </button>
+
+            </div>
+
+        </form>
+
+        <!-- Provides a link for users who already have an account. -->
+        <div class="section-spacing">
+
+            <p>
+                Already registered?
+
+                <a href="{{ url_for('auth.login') }}">
+                    Sign In
+                </a>
+            </p>
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}
