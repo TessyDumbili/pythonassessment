@@ -1,5 +1,3 @@
-
-
 import sqlite3
 
 from pathlib import Path
@@ -11,7 +9,7 @@ from flask import current_app, g
 
 
 # DATABASE CONNECTION
-#get_db() opens sqlite and will enable foreign keys for the system
+# get_db() opens SQLite and enables foreign keys for the system.
 def get_db():
 
     if "db" not in g:
@@ -69,7 +67,6 @@ def get_db():
 
 
 # CLOSE DATABASE CONNECTION
-
 def close_db(error=None):
 
     connection = g.pop(
@@ -87,8 +84,7 @@ def close_db(error=None):
 
 
 # DATABASE TRANSACTIONS
-#transaction() saves changes when an operation succeeds and reverse if it fails.
-
+# transaction() saves changes when an operation succeeds and reverses them if it fails.
 @contextmanager
 def transaction(immediate=False):
 
@@ -127,9 +123,8 @@ def transaction(immediate=False):
         raise
 
 
-
-#SQL injection prevention.
-
+# PARAMETERIZED DATABASE QUERIES
+# Parameterized queries help prevent SQL injection.
 def query_db(query, parameters=(), one=False):
 
     connection = get_db()
@@ -152,10 +147,8 @@ def query_db(query, parameters=(), one=False):
         cursor.close()
 
 
-
 # DATABASE MODIFICATIONS
-#execute_db() Updates one thing at a time and reverses if something goes wrong.
-
+# execute_db() updates one thing at a time and rolls back if something goes wrong.
 def execute_db(query, parameters=()):
 
     with transaction(immediate=True) as connection:
@@ -177,8 +170,7 @@ def execute_db(query, parameters=()):
 
 
 # DATABASE INITIALIZATION
-#executes schema.sql
-
+# Executes schema.sql without overwriting an existing database.
 def init_db():
 
     schema_path = (
@@ -201,19 +193,50 @@ def init_db():
     if connection.in_transaction:
 
         raise RuntimeError(
-            "Cannot initialize the database "
-            "during an active transaction."
+            "Cannot initialize during a transaction."
         )
 
-    connection.executescript(
-        schema_sql
-    )
+    existing_objects = connection.execute(
+        """
+        SELECT name
+        FROM sqlite_master
+        WHERE type IN (
+            'table',
+            'view',
+            'trigger',
+            'index'
+        )
+        AND name NOT LIKE 'sqlite_%'
+        LIMIT 1
+        """
+    ).fetchone()
+
+    if existing_objects is not None:
+
+        raise RuntimeError(
+            "Database already contains schema objects. "
+            "Initialization was stopped to preserve "
+            "existing data. Review schema compatibility "
+            "and use a separate migration."
+        )
+
+    try:
+
+        connection.executescript(
+            schema_sql
+        )
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Database schema initialization failed"
+        )
+
+        raise
 
 
-
-# FLASK COMMAND
-#init_db_command() tells flask to set up the database
-
+# FLASK DATABASE INITIALIZATION COMMAND
+# init_db_command() tells Flask to set up the database.
 @click.command("init-db")
 def init_db_command():
 
@@ -224,9 +247,8 @@ def init_db_command():
     )
 
 
-# database integration
-#connects db to flask
-
+# DATABASE INTEGRATION
+# Connects the database helpers to the Flask application.
 def init_app(app):
 
     app.teardown_appcontext(
