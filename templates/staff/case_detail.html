@@ -26,7 +26,8 @@
     </div>
     <section class="internal-notes section-spacing" aria-label="Internal staff notes">
         <h2>Internal Staff Notes</h2>
-        <p class="help-text">These notes are for authorised staff and must not be shown to students.</p>
+
+        <!-- These notes are for authorised staff and must not be shown to students. -->
         {% for note in notes %}
         <article class="note-item"><p class="case-description">{{ note.note_text }}</p><p class="note-meta">{{ note.author }} | {{ note.created_at }}</p></article>
         {% else %}<p>No internal notes have been added.</p>{% endfor %}
