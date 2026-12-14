@@ -33,7 +33,7 @@ from app.services.input_validation import (
 
 
 GENERIC_LOGIN_ERROR = (
-    "Invalid credentials or account unavailable."
+    "Invalid login details or account does not exist."
 )
 
 GENERIC_REGISTRATION_ERROR = (

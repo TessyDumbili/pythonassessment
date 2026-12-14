@@ -365,9 +365,9 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 );
 
 
--- ==========================================
+
 -- PASSWORD RESET TOKENS
--- ==========================================
+
 
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
 

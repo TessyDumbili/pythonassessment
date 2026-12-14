@@ -285,7 +285,7 @@ def login():
 
         # Uses a generic message to avoid revealing account status.
         errors["general"] = (
-            "Invalid credentials or account unavailable."
+            "Invalid log in details or account does not exist."
         )
 
     # Displays the login form and any sign-in error.
