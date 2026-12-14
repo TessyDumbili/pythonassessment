@@ -1,0 +1,398 @@
+"""
+TESTIMONY DUMBILI - 2608552
+Trinity University
+COM-7033 Student Support Case Management System
+Case management service.
+"""
+
+from flask import abort
+
+from app.db import query_db, transaction
+from app.services.audit_service import record_audit
+
+
+# Case categories
+CASE_CATEGORIES = (
+    "Wellbeing",
+    "Academic Support",
+    "Financial Concerns",
+    "Disability Support",
+    "Accommodation Issues"
+)
+
+
+# Case statuses
+CASE_STATUSES = (
+    "New",
+    "In Progress",
+    "Awaiting Student",
+    "Closed"
+)
+
+
+# Validate case information
+def validate_case(category, subject, description):
+
+    errors = {}
+
+    if category not in CASE_CATEGORIES:
+        errors["category"] = "Select a valid support category."
+
+    if not isinstance(subject, str):
+        subject = ""
+
+    if not isinstance(description, str):
+        description = ""
+
+    if not 1 <= len(subject.strip()) <= 200:
+        errors["subject"] = (
+            "Subject must contain between 1 and 200 characters."
+        )
+
+    if not 1 <= len(description.strip()) <= 5000:
+        errors["description"] = (
+            "Description must contain between 1 and 5000 characters."
+        )
+
+    return errors
+
+
+# Create student support case
+def create_student_case(
+    student_id,
+    category,
+    subject,
+    description
+):
+
+    errors = validate_case(
+        category,
+        subject,
+        description
+    )
+
+    if errors:
+        return None, errors
+
+    with transaction(immediate=True) as connection:
+
+        student = connection.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE id = ?
+              AND role = 'student'
+              AND approval_status = 'approved'
+            """,
+            (student_id,)
+        ).fetchone()
+
+        if student is None:
+            abort(403)
+
+        cursor = connection.execute(
+            """
+            INSERT INTO support_cases
+            (
+                student_id,
+                category,
+                subject,
+                description,
+                status
+            )
+            VALUES (?, ?, ?, ?, 'New')
+            """,
+            (
+                student_id,
+                category,
+                subject.strip(),
+                description.strip()
+            )
+        )
+
+        case_id = cursor.lastrowid
+
+        record_audit(
+            connection,
+            student_id,
+            "case_created",
+            "case",
+            case_id
+        )
+
+    return case_id, {}
+
+
+# Student case listing
+def get_student_cases(student_id):
+
+    return query_db(
+        """
+        SELECT
+            id,
+            category,
+            subject,
+            status,
+            created_at,
+            updated_at
+        FROM support_cases
+        WHERE student_id = ?
+        ORDER BY id DESC
+        """,
+        (student_id,)
+    )
+
+
+# Student case details
+def get_student_case(student_id, case_id):
+
+    return query_db(
+        """
+        SELECT
+            id,
+            category,
+            subject,
+            description,
+            status,
+            created_at,
+            updated_at,
+            closed_at
+        FROM support_cases
+        WHERE id = ?
+          AND student_id = ?
+        """,
+        (case_id, student_id),
+        one=True
+    )
+
+
+# Student dashboard summary
+def get_student_case_summary(student_id):
+
+    return query_db(
+        """
+        SELECT
+            COUNT(*) AS total_cases,
+
+            SUM(CASE WHEN status = 'New'
+                THEN 1 ELSE 0 END) AS new_cases,
+
+            SUM(CASE WHEN status = 'In Progress'
+                THEN 1 ELSE 0 END) AS in_progress_cases,
+
+            SUM(CASE WHEN status = 'Awaiting Student'
+                THEN 1 ELSE 0 END) AS awaiting_student_cases,
+
+            SUM(CASE WHEN status = 'Closed'
+                THEN 1 ELSE 0 END) AS closed_cases
+
+        FROM support_cases
+        WHERE student_id = ?
+        """,
+        (student_id,),
+        one=True
+    )
+
+
+# Staff assigned cases
+def get_assigned_cases(staff_id):
+
+    return query_db(
+        """
+        SELECT
+            c.id,
+            c.category,
+            c.subject,
+            c.status,
+            c.created_at,
+            c.updated_at
+
+        FROM support_cases AS c
+
+        JOIN case_assignments AS a
+            ON a.case_id = c.id
+
+        WHERE a.staff_id = ?
+          AND a.ended_at IS NULL
+
+        ORDER BY c.id DESC
+        """,
+        (staff_id,)
+    )
+
+
+# Staff case details
+def get_assigned_case(staff_id, case_id):
+
+    return query_db(
+        """
+        SELECT
+            c.id,
+            c.category,
+            c.subject,
+            c.description,
+            c.status,
+            c.created_at,
+            c.updated_at,
+            c.closed_at
+
+        FROM support_cases AS c
+
+        JOIN case_assignments AS a
+            ON a.case_id = c.id
+
+        WHERE c.id = ?
+          AND a.staff_id = ?
+          AND a.ended_at IS NULL
+        """,
+        (case_id, staff_id),
+        one=True
+    )
+
+
+# Internal notes
+def get_internal_notes(staff_id, case_id):
+
+    assigned_case = get_assigned_case(
+        staff_id,
+        case_id
+    )
+
+    if assigned_case is None:
+        abort(404)
+
+    return query_db(
+        """
+        SELECT
+            n.id,
+            n.note_text,
+            n.created_at,
+            u.full_name AS author
+
+        FROM internal_notes AS n
+
+        JOIN users AS u
+            ON u.id = n.author_id
+
+        WHERE n.case_id = ?
+
+        ORDER BY n.id DESC
+        """,
+        (case_id,)
+    )
+
+
+# Update assigned case status
+def update_case_status(staff_id, case_id, new_status):
+
+    if new_status not in CASE_STATUSES:
+        return False
+
+    with transaction(immediate=True) as connection:
+
+        assignment = connection.execute(
+            """
+            SELECT a.id
+            FROM case_assignments AS a
+
+            JOIN users AS u
+                ON u.id = a.staff_id
+
+            WHERE a.case_id = ?
+              AND a.staff_id = ?
+              AND a.ended_at IS NULL
+              AND u.role = 'staff'
+              AND u.approval_status = 'approved'
+            """,
+            (case_id, staff_id)
+        ).fetchone()
+
+        if assignment is None:
+            abort(404)
+
+        connection.execute(
+            """
+            UPDATE support_cases
+
+            SET status = ?,
+                updated_at = CURRENT_TIMESTAMP,
+
+                closed_at = CASE
+                    WHEN ? = 'Closed'
+                    THEN CURRENT_TIMESTAMP
+                    ELSE NULL
+                END
+
+            WHERE id = ?
+            """,
+            (new_status, new_status, case_id)
+        )
+
+        record_audit(
+            connection,
+            staff_id,
+            "case_status_updated",
+            "case",
+            case_id
+        )
+
+    return True
+
+
+# Add internal staff note
+def add_internal_note(staff_id, case_id, note_text):
+
+    if not isinstance(note_text, str):
+        return False
+
+    if not 1 <= len(note_text.strip()) <= 5000:
+        return False
+
+    with transaction(immediate=True) as connection:
+
+        assignment = connection.execute(
+            """
+            SELECT a.id
+            FROM case_assignments AS a
+
+            JOIN users AS u
+                ON u.id = a.staff_id
+
+            WHERE a.case_id = ?
+              AND a.staff_id = ?
+              AND a.ended_at IS NULL
+              AND u.role = 'staff'
+              AND u.approval_status = 'approved'
+            """,
+            (case_id, staff_id)
+        ).fetchone()
+
+        if assignment is None:
+            abort(404)
+
+        connection.execute(
+            """
+            INSERT INTO internal_notes
+            (
+                case_id,
+                author_id,
+                note_text
+            )
+            VALUES (?, ?, ?)
+            """,
+            (
+                case_id,
+                staff_id,
+                note_text.strip()
+            )
+        )
+
+        record_audit(
+            connection,
+            staff_id,
+            "internal_note_created",
+            "case",
+            case_id
+        )
+
+    return True
