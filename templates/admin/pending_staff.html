@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Pending Staff Registrations{% endblock %}
+{% block content %}
+<section class="page-section">
+    <div class="page-heading"><div><h1>Pending Staff Registrations</h1><p class="page-intro">Approve or reject staff registration requests.</p></div><a class="btn btn-outline" href="{{ url_for('admin.dashboard') }}">Dashboard</a></div>
+    {% if pending_staff %}
+        <div class="case-list">
+        {% for staff_member in pending_staff %}
+        <article class="case-card">
+            <div><h2>{{ staff_member.full_name }}</h2><p>{{ staff_member.email }}</p><p class="text-muted">Registered: {{ staff_member.created_at }}</p><span class="status-badge status-pending">Pending</span></div>
+            <form method="POST" action="{{ url_for('admin.pending_staff') }}" class="admin-actions">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="staff_id" value="{{ staff_member.id }}">
+                <button type="submit" name="decision" value="approved" class="btn btn-secondary">Approve</button>
+                <button type="submit" name="decision" value="rejected" class="btn btn-danger">Reject</button>
+            </form>
+        </article>
+        {% endfor %}
+        </div>
+    {% else %}<div class="empty-state"><h2>No Pending Registrations</h2><p>There are no staff registrations awaiting a decision.</p></div>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Submit Support Case{% endblock %}
+
+{% block content %}
+
+<section class="page-section">
+
+    <div class="form-card">
+
+        <h1>Submit Support Case</h1>
+
+        <p class="page-intro">
+            Submit a support request to Trinity University.
+            Provide the information needed to explain your issue.
+        </p>
+
+        {% if errors.get("general") %}
+
+            <div class="alert alert-error" role="alert">
+                {{ errors["general"] }}
+            </div>
+
+        {% endif %}
+
+        <form
+            method="POST"
+            action="{{ url_for('students.submit_case') }}"
+        >
+
+            <!-- CSRF Protection -->
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
+            <!-- Case Category -->
+            <div class="form-group">
+
+                <label for="category">
+                    Support Category
+                    <span class="required-marker">*</span>
+                </*abel>
+
+                <select
+   *                id="category"
+    *               name="category"
+   *                required
+         *      >
+
+                    <opti*n value="">
+                      * Select a category
+               *    </option>
+
+                   *{% for category in categories %}
+
+*                       <option
+   *                        value="{{ *ategory }}"
+                      *     {% if form_data.get('category*) == category %}
+                 *              selected
+           *                {% endif %}
+      *                 >
+               *            {{ category }}
+       *                </option>
+
+                    {% endfor %}
+
+                </select>
+
+                {% if errors.get("category") %}
+
+                    <span class="form-error" role="alert">
+                        {{ errors["category"] }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <!-- Case Subject -->
+            <div class="form-group">
+
+                <label for="subject">
+                    Subject
+                    <span class="required-marker">*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="subject"
+                    name="subject"
+                    maxlength="200"
+                    value="{{ form_data.get('subject', '') }}"
+                    required
+                >
+
+                {% if errors.get("subject") %}
+
+                    <span class="form-error" role="alert">
+                        {{ errors["subject"] }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <!-- Case Description -->
+            <div class="form-group">
+
+                <label for="description">
+                    Description
+                    <span class="required-marker">*</span>
+                </label>*
+                <textarea
+       *            id="description"
+     *              name="description"
+ *                  maxlength="5000"*                    rows="7"
+     *              required
+           *    >{{ form_data.get('description*, '') }}</textarea>
+
+             *  {% if errors.get("description") *}
+
+                    <span class*"form-error" role="alert">
+       *                {{ errors["description"] }}
+                    </spa*>
+
+                {% endif %}
+
+  *         </div>
+
+            <!-- *orm Actions -->
+            <div c*ass="form-actions">
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
+                    Submit Case
+                </button>
+
+                <a
+                    href="{{ url_for('students.dashboard') }}"
+                    class="btn btn-outline"
+                >
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</section>
+
+{% endblock %}

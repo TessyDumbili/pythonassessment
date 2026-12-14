@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Assigned Cases{% endblock %}
+{% block content %}
+<section class="page-section">
+    <div class="page-heading">
+        <div><h1>My Assigned Cases</h1><p class="page-intro">Manage only the support cases assigned to your staff account.</p></div>
+        <a class="btn btn-outline" href="{{ url_for('staff.dashboard') }}">Back to Dashboard</a>
+    </div>
+    {% if cases %}
+    <div class="table-responsive">
+        <table class="case-table">
+            <thead><tr><th>Case ID</th><th>Category</th><th>Subject</th><th>Status</th><th>Last Updated</th><th>Action</th></tr></thead>
+            <tbody>
+                {% for case in cases %}
+                <tr>
+                    <td>#{{ case.id }}</td><td>{{ case.category }}</td><td>{{ case.subject }}</td>
+                    <td><span class="status-badge status-{{ case.status|lower|replace(' ', '-') }}">{{ case.status }}</span></td>
+                    <td>{{ case.updated_at }}</td>
+                    <td><a href="{{ url_for('staff.case_detail', case_id=case.id) }}">View Case</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><h2>No Assigned Cases</h2><p>There are no active assignments for your account.</p></div>
+    {% endif %}
+</section>
+{% endblock %}

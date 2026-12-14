@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+
+<section class="page-section">
+    <div class="card">
+        <h1>Welcome to Trinity University Student Support</h1>
+        <p class="page-intro">
+            The Student Support Management System provides a secure place
+            to submit and track university support requests.
+        </p>
+
+        {% if not current_user.is_authenticated %}
+            <div class="form-actions">
+                <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Sign In</a>
+                <a href="{{ url_for('auth.register_student_route') }}" class="btn btn-secondary">Student Registration</a>
+                <a href="{{ url_for('auth.register_staff_route') }}" class="btn btn-outline">Staff Registration</a>
+            </div>
+        {% else %}
+            <div class="form-actions">
+                {% if current_user.role == "student" %}
+                    <a href="{{ url_for('students.dashboard') }}" class="btn btn-primary">Go to Student Dashboard</a>
+                {% elif current_user.role == "staff" %}
+                    <a href="{{ url_for('staff.dashboard') }}" class="btn btn-primary">Go to Staff Dashboard</a>
+                {% elif current_user.role == "administrator" %}
+                    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-primary">Go to Administrator Dashboard</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="page-section">
+    <div class="page-heading">
+        <div>
+            <h2>Student Support Services</h2>
+            <p class="page-intro">Trinity University provides support across the following categories.</p>
+        </div>
+    </div>
+    <div class="card-grid">
+        <article class="card">
+            <h3>Wellbeing</h3>
+            <p>Request support for personal wellbeing and concerns affecting your university experience.</p>
+        </article>
+        <article class="card">
+            <h3>Academic Support</h3>
+            <p>Submit requests relating to academic difficulties and study-related concerns.</p>
+        </article>
+        <article class="card">
+            <h3>Financial Concerns</h3>
+            <p>Request assistance with financial difficulties affecting your studies.</p>
+        </article>
+        <article class="card">
+            <h3>Disability Support</h3>
+            <p>Request support relating to disability needs and accessibility concerns.</p>
+        </article>
+        <article class="card">
+            <h3>Accommodation Issues</h3>
+            <p>Report accommodation-related concerns requiring university support.</p>
+        </article>
+    </div>
+</section>
+
+<section class="page-section">
+    <div class="card">
+        <h2>How the Support System Works</h2>
+        <div class="dashboard-grid">
+            <div class="dashboard-card">
+                <h3>1. Register</h3>
+                <p>Create a student account to access the support system.</p>
+            </div>
+            <div class="dashboard-card">
+                <h3>2. Submit a Case</h3>
+                <p>Select a support category and describe the assistance required.</p>
+            </div>
+            <div class="dashboard-card">
+                <h3>3. Case Assignment</h3>
+                <p>An administrator assigns the case to an approved staff member.</p>
+            </div>
+            <div class="dashboard-card">
+                <h3>4. Track Progress</h3>
+                <p>Students and assigned staff use the system to keep the case moving.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

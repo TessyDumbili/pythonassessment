@@ -1,10 +1,36 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>$Title$</title>
-</head>
-<body>
-$END$
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Case Assignments{% endblock %}
+{% block content %}
+<section class="page-section">
+    <div class="page-heading"><div><h1>Case Assignments</h1><p class="page-intro">Assign or reassign student cases to approved staff.</p></div><a class="btn btn-outline" href="{{ url_for('admin.dashboard') }}">Dashboard</a></div>
+    {% if cases %}
+        <div class="case-list">
+        {% for case in cases %}
+        <article class="case-card">
+            <div>
+                <h2>Case #{{ case.id }}: {{ case.subject }}</h2>
+                <p><strong>Category:</strong> {{ case.category }} | <strong>Student:</strong> {{ case.student_name }}</p>
+                <p><span class="status-badge status-{{ case.status|lower|replace(' ', '-') }}">{{ case.status }}</span></p>
+                <p><strong>Currently Assigned:</strong> {{ case.assigned_staff or 'Unassigned' }}</p>
+            </div>
+            {% if approved_staff %}
+            <form method="POST" action="{{ url_for('admin.assign_cases') }}" class="action-panel">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="case_id" value="{{ case.id }}">
+                <div class="form-group"><label for="staff_{{ case.id }}">Assign to Approved Staff</label>
+                    <select id="staff_{{ case.id }}" name="staff_id" required>
+                        <option value="">Select staff member</option>
+                        {% for staff_member in approved_staff %}
+                        <option value="{{ staff_member.id }}" {% if staff_member.id == case.staff_id %}selected{% endif %}>{{ staff_member.full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Assignment</button>
+            </form>
+            {% else %}<p class="help-text">No approved staff members are available for assignment.</p>{% endif %}
+        </article>
+        {% endfor %}
+        </div>
+    {% else %}<div class="empty-state"><h2>No Cases Available</h2><p>Student cases will appear here after submission.</p></div>{% endif %}
+</section>
+{% endblock %}

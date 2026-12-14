@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}My Support Cases{% endblock %}
+
+{% block content %}
+
+<section class="page-section">
+
+    <div class="page-heading">
+
+        <div>
+
+            <h1>My Support Cases</h1>
+
+            <p class="page-intro">
+                View and track your Trinity University
+                support requests.
+            </p>
+
+        </div>
+
+        <a
+            href="{{ url_for('students.submit_case') }}"
+            class="btn btn-primary"
+        >
+            Submit New Case
+        </a>
+
+    </div>
+
+    {% if cases %}
+
+        <div class="table-responsive">
+
+            <table class="case-table">
+
+                <thead>
+
+                    <tr>
+                        <th>Case ID</th>
+                        <th>Category</th>
+                        <th>Subject</th>
+                        <th>Status</th>
+                        <th>Submitted</th>
+                        <th>Action</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for case in cases %}
+
+                        <tr>
+
+                            <td>
+                                #{{ case.id }}
+                            </td>
+
+                            <td>
+                                {{ case.category }}
+                            </td>
+
+                            <td>
+                                {{ case.subject }}
+                            </td>
+
+                            <td>
+
+                                <span class="status-badge status-{{ case.status|lower|replace(' ', '-') }}">
+                                    {{ case.status }}
+                                </span>
+
+                            </td>
+
+                            <td>
+                                {{ case.created_at }}
+                            </td>
+
+                            <td>
+
+                                <a href="{{ url_for(
+                                    'students.case_detail',
+                                    case_id=case.id
+                                ) }}">
+                                    View Details
+                                </a>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    {% else %}
+
+        <div class="empty-state">
+
+            <h2>No Support Cases</h2>
+
+            <p>
+                You have not submitted any support cases yet.
+            </p>
+
+            <a
+                href="{{ url_for('students.submit_case') }}"
+                class="btn btn-primary"
+            >
+                Submit a Case
+            </a>
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

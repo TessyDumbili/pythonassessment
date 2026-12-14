@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Manage Staff{% endblock %}
+{% block content %}
+<section class="page-section">
+    <div class="page-heading"><div><h1>Manage Staff Accounts</h1><p class="page-intro">View staff and administrator account status.</p></div><a class="btn btn-outline" href="{{ url_for('admin.dashboard') }}">Dashboard</a></div>
+    {% if staff_accounts %}
+    <div class="case-list">
+        {% for staff_member in staff_accounts %}
+        <article class="case-card">
+            <div>
+                <h2>{{ staff_member.full_name }}</h2>
+                <p>{{ staff_member.email }}</p>
+                <p><strong>Role:</strong> {{ staff_member.role }}{% if staff_member.is_initial_admin %} (Initial Administrator){% endif %}</p>
+                <p><strong>Approval:</strong> <span class="status-badge status-{{ staff_member.approval_status }}">{{ staff_member.approval_status|title }}</span></p>
+            </div>
+            {% if is_initial_admin and staff_member.role == 'staff' and staff_member.approval_status == 'approved' %}
+            <form method="POST" action="{{ url_for('admin.manage_staff') }}" class="admin-actions">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="staff_id" value="{{ staff_member.id }}">
+                <button type="submit" class="btn btn-primary">Promote to Administrator</button>
+            </form>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}<div class="empty-state"><p>No staff accounts found.</p></div>{% endif %}
+</section>
+{% endblock %}

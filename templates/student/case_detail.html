@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Case Details{% endblock %}
+
+{% block content %}
+
+<section class="page-section">
+
+    <div class="page-heading">
+
+        <div>
+
+            <h1>Support Case #{{ case.id }}</h1>
+
+            <p class="page-intro">
+                View your support request information.
+            </p>
+
+        </div>
+
+        <a
+            href="{{ url_for('students.cases') }}"
+            class="btn btn-outline"
+        >
+            Back to My Cases
+        </a>
+
+    </div>
+
+    <div class="card">
+
+        <div class="card-header">
+
+            <h2>{{ case.subject }}</h2>
+
+            <span class="status-badge status-{{ case.status|lower|replace(' ', '-') }}">
+                {{ case.status }}
+            </span>
+
+        </div>
+
+        <div class="case-meta">
+
+            <p>
+                <strong>Category:</strong>
+                {{ case.category }}
+            </p>
+
+            <p>
+                <strong>Submitted:</strong>
+                {{ case.created_at }}
+            </p>
+
+            <p>
+                <strong>Last Updated:</strong>
+                {{ case.updated_at }}
+            </p>
+
+        </div>
+
+        <h3>Case Description</h3>
+
+        <p class="case-description">
+            {{ case.description }}
+        </p>
+
+        {% if case.status == "Closed" %}
+
+            <div class="alert alert-success">
+
+                This support case has been closed.
+
+                {% if case.closed_at %}
+
+                    <p>
+                        Closed on {{ case.closed_at }}.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+{% endblock %}
