@@ -1,6 +1,7 @@
-# Virtual environment
+# Virtual environments
 .venv/
 venv/
+env/
 
 # Environment secrets
 .env
@@ -9,13 +10,24 @@ venv/
 
 # SQLite database
 instance/*.db
+instance/*.sqlite
+instance/*.sqlite3
+instance/*.db-journal
 instance/*.db-wal
 instance/*.db-shm
-instance/*.db-journal
 
 # Python cache
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 
 # PyCharm
 .idea/
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
