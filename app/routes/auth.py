@@ -35,6 +35,11 @@ from app.services.auth_service import (
     authenticate_user,  # Checks login details and account status.
     initial_admin_setup_available  # Checks whether initial admin setup is available.
 )
+from app.services.password_service import (
+    request_password_reset,
+    reset_link_valid,
+    complete_password_reset
+)
 
 
 # Creates a blueprint to group the authentication routes.
@@ -171,13 +176,19 @@ def register_staff_route():
 
             # Confirms successful registration and sends the user to sign in.
             if success:
-
-                flash(
-                    "Registration completed. "
-                    "Staff accounts require administrator approval "
-                    "before access is granted.",
-                    "success"
-                )
+                if setup_requested:
+                    flash(
+                        "Initial administrator account created. "
+                        "Please sign in.",
+                        "success"
+                    )
+                else:
+                    flash(
+                        "Registration completed. "
+                        "Staff accounts require administrator approval "
+                        "before access is granted.",
+                        "success"
+                    )
 
                 return redirect(
                     url_for("auth.login")
@@ -296,9 +307,73 @@ def login():
 )
 @login_required
 def dashboard():
+    if current_user.role == "student":
+        return redirect(url_for("students.dashboard"))
+    if current_user.role == "staff":
+        return redirect(url_for("staff.dashboard"))
+    if current_user.role == "administrator":
+        return redirect(url_for("admin.dashboard"))
+    return redirect(url_for("auth.login"))
+
+
+
+# PASSWORD RECOVERY
+
+
+@auth_bp.route(
+    "/forgot-password",
+    methods=["GET", "POST"]
+)
+def forgot_password():
+
+    if current_user.is_authenticated:
+        return redirect(url_for("auth.dashboard"))
+
+    submitted = False
+
+    if request.method == "POST":
+        request_password_reset(
+            request.form.get("email", "")
+        )
+        submitted = True
 
     return render_template(
-        "auth/dashboard.html"
+        "auth/forgot_password.html",
+        submitted=submitted
+    )
+
+
+@auth_bp.route(
+    "/reset-password/<token>",
+    methods=["GET", "POST"]
+)
+def reset_password(token):
+
+    if current_user.is_authenticated:
+        return redirect(url_for("auth.dashboard"))
+
+    error = None
+    valid = reset_link_valid(token)
+
+    if request.method == "POST" and valid:
+        if complete_password_reset(
+            token,
+            request.form.get("password", ""),
+            request.form.get("confirm_password", "")
+        ):
+            flash(
+                "Your password has been reset. "
+                "Please sign in.",
+                "success"
+            )
+            return redirect(url_for("auth.login"))
+
+        error = "Enter matching passwords containing 12 to 128 characters."
+
+    return render_template(
+        "auth/reset_password.html",
+        reset_link_valid=valid,
+        error=error
     )
 
 

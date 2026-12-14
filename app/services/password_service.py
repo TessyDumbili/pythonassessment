@@ -1,8 +1,9 @@
 """Trinity University password reset service using SQLite."""
 import hashlib
 import secrets
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
-from flask import current_app, url_for
+from flask import current_app
 from werkzeug.security import generate_password_hash
 from app.db import query_db, transaction
 from app.services.audit_service import record_audit
@@ -35,7 +36,7 @@ def request_password_reset(email):
     if not origin:
         current_app.logger.error('PUBLIC_BASE_URL is not configured')
         return
-    path = url_for('auth.reset_password', token=token)
+    path = '/reset-password/' + quote(token, safe='')
     send_reset_email(user['email'], origin + path)
 
 

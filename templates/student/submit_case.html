@@ -41,28 +41,28 @@
                 <label for="category">
                     Support Category
                     <span class="required-marker">*</span>
-                </*abel>
+       </label>
 
                 <select
-   *                id="category"
-    *               name="category"
-   *                required
-         *      >
+           id="category"
+           name="category"
+           required
+       >
 
-                    <opti*n value="">
-                      * Select a category
-               *    </option>
+           <option value="">
+               Select a category
+           </option>
 
-                   *{% for category in categories %}
+           {% for category in categories %}
 
-*                       <option
-   *                        value="{{ *ategory }}"
-                      *     {% if form_data.get('category*) == category %}
-                 *              selected
-           *                {% endif %}
-      *                 >
-               *            {{ category }}
-       *                </option>
+               <option
+                   value="{{ category }}"
+                   {% if form_data.get('category') == category %}
+                       selected
+                   {% endif %}
+               >
+                   {{ category }}
+               </option>
 
                     {% endfor %}
 
@@ -111,26 +111,27 @@
                 <label for="description">
                     Description
                     <span class="required-marker">*</span>
-                </label>*
+                </label>
                 <textarea
-       *            id="description"
-     *              name="description"
- *                  maxlength="5000"*                    rows="7"
-     *              required
-           *    >{{ form_data.get('description*, '') }}</textarea>
+                    id="description"
+                    name="description"
+                    maxlength="5000"
+                    rows="7"
+                    required
+                >{{ form_data.get('description', '') }}</textarea>
 
-             *  {% if errors.get("description") *}
+                {% if errors.get("description") %}
 
-                    <span class*"form-error" role="alert">
-       *                {{ errors["description"] }}
-                    </spa*>
+                    <span class="form-error" role="alert">
+                        {{ errors["description"] }}
+                    </span>
 
                 {% endif %}
 
-  *         </div>
+            </div>
 
-            <!-- *orm Actions -->
-            <div c*ass="form-actions">
+            <!-- Form Actions -->
+            <div class="form-actions">
 
                 <button
                     type="submit"

@@ -7,9 +7,12 @@ Flask application factory.
 
 from pathlib import Path
 
-from flask import Flask, render_template
+from flask import Flask
 
-from flask_login import LoginManager, current_user
+from flask_login import (
+    LoginManager,
+    current_user
+)
 
 from flask_wtf.csrf import CSRFProtect
 
@@ -52,6 +55,7 @@ def create_app():
     secret_key = app.config.get("SECRET_KEY")
 
     if not secret_key or len(secret_key) < 32:
+
         raise RuntimeError(
             "SECRET_KEY must be configured "
             "with at least 32 characters."
@@ -65,6 +69,7 @@ def create_app():
     expected_instance = instance_directory.resolve()
 
     if database_path.parent != expected_instance:
+
         raise RuntimeError(
             "SQLite database must be stored "
             "inside the instance directory."
@@ -100,8 +105,6 @@ def create_app():
 
     from .services.auth_service import get_active_user
 
-    from .routes.auth import auth_bp
-
     # Flask-Login user loader
     @login_manager.user_loader
     def load_user(user_id):
@@ -119,17 +122,43 @@ def create_app():
 
         return User(user_data)
 
+    # Register main application routes
+    from .routes.main import main_bp
+
+    app.register_blueprint(main_bp)
+
     # Register authentication routes
+    from .routes.auth import auth_bp
+
     app.register_blueprint(auth_bp)
 
     # Initialize session controls
     init_session_controls(app)
+
+    # Student case management routes
+    from .routes.students import students_bp
+
+    app.register_blueprint(students_bp)
+
+    # Staff case management routes
+    from .routes.staff import staff_bp
+
+    app.register_blueprint(staff_bp)
+
+    # Administrator management routes
+    from .routes.admin import admin_bp
+
+    app.register_blueprint(admin_bp)
 
     # Role-based navigation
     @app.context_processor
     def inject_navigation():
 
         guest_links = [
+            {
+                "label": "Home",
+                "endpoint": "main.index"
+            },
             {
                 "label": "Login",
                 "endpoint": "auth.login"
@@ -144,24 +173,80 @@ def create_app():
             }
         ]
 
-        dashboard_links = [
+        student_links = [
+            {
+                "label": "Home",
+                "endpoint": "main.index"
+            },
             {
                 "label": "Dashboard",
-                "endpoint": "auth.dashboard"
+                "endpoint": "students.dashboard"
+            },
+            {
+                "label": "My Cases",
+                "endpoint": "students.cases"
+            },
+            {
+                "label": "Submit Case",
+                "endpoint": "students.submit_case"
+            }
+        ]
+
+        staff_links = [
+            {
+                "label": "Home",
+                "endpoint": "main.index"
+            },
+            {
+                "label": "Dashboard",
+                "endpoint": "staff.dashboard"
+            },
+            {
+                "label": "Assigned Cases",
+                "endpoint": "staff.assigned_cases"
+            }
+        ]
+
+        admin_links = [
+            {
+                "label": "Home",
+                "endpoint": "main.index"
+            },
+            {
+                "label": "Dashboard",
+                "endpoint": "admin.dashboard"
+            },
+            {
+                "label": "Pending Staff",
+                "endpoint": "admin.pending_staff"
+            },
+            {
+                "label": "Case Assignments",
+                "endpoint": "admin.assign_cases"
+            },
+            {
+                "label": "Manage Staff",
+                "endpoint": "admin.manage_staff"
             }
         ]
 
         navigation = {
             "is_authenticated": current_user.is_authenticated,
+
             "role": (
                 current_user.role
                 if current_user.is_authenticated
                 else None
             ),
+
             "guest_links": guest_links,
-            "student_links": dashboard_links,
-            "staff_links": dashboard_links,
-            "admin_links": dashboard_links,
+
+            "student_links": student_links,
+
+            "staff_links": staff_links,
+
+            "admin_links": admin_links,
+
             "logout_endpoint": "auth.logout"
         }
 
@@ -246,6 +331,16 @@ def create_app():
         return (
             "The requested page could not be found.",
             404
+        )
+
+    # Server error
+    @app.errorhandler(500)
+    def server_error(error):
+
+        return (
+            "An unexpected error occurred. "
+            "Please try again later.",
+            500
         )
 
     return app
