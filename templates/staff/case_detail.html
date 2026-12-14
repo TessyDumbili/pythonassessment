@@ -3,7 +3,9 @@
 {% block content %}
 <section class="page-section">
     <div class="page-heading">
-        <div><h1>Support Case #{{ case.id }}</h1><p class="page-intro">Assigned case management</p></div>
+        <div>
+            <h1>Support Case #{{ case.id }}</h1>
+            </div>
         <a class="btn btn-outline" href="{{ url_for('staff.assigned_cases') }}">Back to Assigned Cases</a>
     </div>
     {% if errors.get('general') %}<div class="alert alert-error" role="alert">{{ errors.general }}</div>{% endif %}
