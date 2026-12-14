@@ -7,6 +7,7 @@ Secure session management.
 """
 
 from datetime import datetime, timezone  # Provides timezone-aware UTC time.
+from typing import TypeGuard
 
 from flask import (
     flash,  # Displays a session-expiry message to the user.
@@ -20,6 +21,13 @@ from flask_login import (
     current_user,  # Identifies the account making the current request.
     logout_user  # Ends the Flask-Login authentication session.
 )
+
+from app.db import transaction
+from app.services.audit_service import record_audit
+
+
+def _is_session_timestamp(value: object) -> TypeGuard[int | float]:
+    return type(value) in (int, float)
 
 
 # Returns the current UTC time as a timestamp for session comparisons.
@@ -44,9 +52,32 @@ def start_authenticated_session():
     # Stores the latest activity time for the 20-minute inactivity limit.
     session["last_activity"] = now
 
+    user_id = int(current_user.get_id())
+
+    with transaction(immediate=True) as connection:
+        record_audit(
+            connection,
+            user_id,
+            "session_started",
+            "authentication",
+            user_id
+        )
+
 
 # Ends the Flask-Login session and removes all session data.
-def clear_authenticated_session():
+def clear_authenticated_session(reason="session_ended"):
+
+    if current_user.is_authenticated:
+        user_id = int(current_user.get_id())
+
+        with transaction(immediate=True) as connection:
+            record_audit(
+                connection,
+                user_id,
+                reason,
+                "authentication",
+                user_id
+            )
 
     logout_user()
 
@@ -74,11 +105,13 @@ def init_session_controls(app):
 
         # Clear the session if either timestamp is missing or has the wrong type.
         if (
-            type(login_at) not in (int, float)
-            or type(last_activity) not in (int, float)
+            not _is_session_timestamp(login_at)
+            or not _is_session_timestamp(last_activity)
         ):
 
-            clear_authenticated_session()
+            clear_authenticated_session(
+                reason="session_invalidated"
+            )
 
             return redirect(
                 url_for("auth.login")
@@ -118,7 +151,9 @@ def init_session_controls(app):
             or absolute_expired
         ):
 
-            clear_authenticated_session()
+            clear_authenticated_session(
+                reason="session_expired"
+            )
 
             flash(
                 "Your session has expired. "

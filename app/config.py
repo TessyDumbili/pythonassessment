@@ -48,6 +48,9 @@ class Config:
 
     # Application security
     SECRET_KEY = os.environ.get("SECRET_KEY")
+    FIELD_ENCRYPTION_KEY = os.environ.get(
+        "FIELD_ENCRYPTION_KEY"
+    )
 
     # SQLite database
     DATABASE_NAME = "university_support.db"

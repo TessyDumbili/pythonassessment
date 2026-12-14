@@ -6,11 +6,17 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from cryptography.fernet import Fernet
+
 # Provide safe test-only values
 os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-long-enough-123456")
 os.environ.setdefault(
     "INITIAL_ADMIN_SETUP_SECRET",
     "test-bootstrap-secret-that-is-long-enough-123456",
+)
+os.environ.setdefault(
+    "FIELD_ENCRYPTION_KEY",
+    Fernet.generate_key().decode("ascii"),
 )
 
 from werkzeug.security import generate_password_hash
@@ -40,6 +46,7 @@ class StudentSupportTests(unittest.TestCase):
             INITIAL_ADMIN_SETUP_SECRET=(
                 "test-bootstrap-secret-that-is-long-enough-123456"
             ),
+            FIELD_ENCRYPTION_KEY=os.environ["FIELD_ENCRYPTION_KEY"],
         )
 
         # Create the schema in the temporary database.
@@ -149,6 +156,11 @@ class StudentSupportTests(unittest.TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
 
+    def test_password_reset_page_renders_for_invalid_token(self):
+        """The reset form should render and explain an invalid token."""
+        response = self.client.get("/reset-password/not-a-valid-token")
+        self.assertEqual(response.status_code, 200)
+
     def test_registration_cannot_choose_an_admin_role(self):
         """A browser-supplied role must not control the account role."""
         response = self.client.post(
@@ -257,7 +269,7 @@ class StudentSupportTests(unittest.TestCase):
     def test_student_cannot_read_another_students_case(self):
         """Changing a case ID in the URL must not expose another student's case."""
         owner_id = self.create_user("owner@example.test", "student")
-        other_id = self.create_user("other@example.test", "student")
+        self.create_user("other@example.test", "student")
         case_id = self.create_case(owner_id)
 
         self.sign_in("other@example.test")
@@ -265,6 +277,88 @@ class StudentSupportTests(unittest.TestCase):
         response = self.client.get(f"/student/cases/{case_id}")
 
         self.assertEqual(response.status_code, 404)
+
+    def test_legacy_case_text_migration_is_idempotent(self):
+        """Existing plaintext case text is encrypted without losing readability."""
+        student_id = self.create_user("student@example.test", "student")
+        case_id = self.create_case(student_id)
+
+        with self.app.app_context():
+            get_db().execute(
+                "UPDATE support_cases SET description = ? WHERE id = ?",
+                ("Legacy plaintext description.", case_id),
+            )
+
+            from app.services.field_encryption import migrate_sensitive_fields
+            from app.services.case_service import get_student_case
+
+            self.assertEqual(migrate_sensitive_fields(), 1)
+
+            stored_value = get_db().execute(
+                "SELECT description FROM support_cases WHERE id = ?",
+                (case_id,),
+            ).fetchone()["description"]
+            self.assertTrue(stored_value.startswith("fernet:v1:"))
+            self.assertEqual(
+                get_student_case(student_id, case_id)["description"],
+                "Legacy plaintext description.",
+            )
+            self.assertEqual(migrate_sensitive_fields(), 0)
+
+    def test_maximum_length_encrypted_text_fits_database(self):
+        """Maximum supported Unicode case text and notes remain storable."""
+        student_id = self.create_user("student@example.test", "student")
+        staff_id = self.create_user(
+            "staff@example.test",
+            "staff",
+            approval_status="approved",
+        )
+        long_text = "é" * 5000
+
+        from app.services.case_service import (
+            add_internal_note,
+            create_student_case,
+            get_internal_notes,
+            get_student_case,
+        )
+
+        with self.app.app_context():
+            case_id, errors = create_student_case(
+                student_id,
+                "Wellbeing",
+                "Long text case",
+                long_text,
+            )
+            self.assertEqual(errors, {})
+            get_db().execute(
+                """
+                INSERT INTO case_assignments
+                (case_id, staff_id, assigned_by)
+                VALUES (?, ?, ?)
+                """,
+                (case_id, staff_id, self.admin_id),
+            )
+            self.assertTrue(add_internal_note(staff_id, case_id, long_text))
+
+            stored_case = get_db().execute(
+                "SELECT description FROM support_cases WHERE id = ?",
+                (case_id,),
+            ).fetchone()["description"]
+            stored_note = get_db().execute(
+                "SELECT note_text FROM internal_notes WHERE case_id = ?",
+                (case_id,),
+            ).fetchone()["note_text"]
+
+            self.assertLessEqual(len(stored_case), 30000)
+            self.assertLessEqual(len(stored_note), 30000)
+            self.assertEqual(
+                get_student_case(student_id, case_id)["description"],
+                long_text,
+            )
+            self.assertEqual(
+                get_internal_notes(staff_id, case_id)[0]["note_text"],
+                long_text,
+            )
 
     def test_assigned_staff_can_update_status_and_add_note(self):
         """Assigned staff can update a case and add an internal note."""
@@ -305,7 +399,7 @@ class StudentSupportTests(unittest.TestCase):
 
         with self.app.app_context():
             case = get_db().execute(
-                "SELECT status FROM support_cases WHERE id = ?",
+                "SELECT status, description FROM support_cases WHERE id = ?",
                 (case_id,),
             ).fetchone()
             note = get_db().execute(
@@ -314,8 +408,29 @@ class StudentSupportTests(unittest.TestCase):
             ).fetchone()
 
         self.assertEqual(case["status"], "In Progress")
-        self.assertEqual(note["note_text"], "Private staff note for testing.")
+        self.assertTrue(note["note_text"].startswith("fernet:v1:"))
         self.assertEqual(note["author_id"], staff_id)
+        self.assertTrue(case["description"].startswith("fernet:v1:"))
+
+        from app.services.case_service import (
+            get_assigned_case,
+            get_internal_notes,
+            get_student_case,
+        )
+
+        with self.app.app_context():
+            self.assertEqual(
+                get_assigned_case(staff_id, case_id)["description"],
+                "Test description for the support request.",
+            )
+            self.assertEqual(
+                get_student_case(student_id, case_id)["description"],
+                "Test description for the support request.",
+            )
+            self.assertEqual(
+                get_internal_notes(staff_id, case_id)[0]["note_text"],
+                "Private staff note for testing.",
+            )
 
         # Confirm the student-facing case page does not show staff-only notes.
         self.client.post("/logout")

@@ -26,6 +26,10 @@ from app.db import (
 )
 
 from app.services.audit_service import record_audit
+from app.services.input_validation import (
+    has_disallowed_control_characters,
+    normalize_full_name
+)
 
 
 GENERIC_LOGIN_ERROR = (
@@ -128,11 +132,14 @@ def validate_registration(
     if not isinstance(full_name, str):
         full_name = ""
 
-    full_name = full_name.strip()
+    full_name = normalize_full_name(full_name)
 
     email = normalize_email(email)
 
-    if not 1 <= len(full_name) <= 150:
+    if (
+        not 1 <= len(full_name) <= 150
+        or has_disallowed_control_characters(full_name)
+    ):
 
         errors["full_name"] = (
             "Enter a valid full name."
@@ -256,7 +263,7 @@ def register_student(
     if errors:
         return False, errors
 
-    full_name = full_name.strip()
+    full_name = normalize_full_name(full_name)
 
     email = normalize_email(email)
 
@@ -336,7 +343,7 @@ def register_staff(
     if errors:
         return False, errors
 
-    full_name = full_name.strip()
+    full_name = normalize_full_name(full_name)
 
     email = normalize_email(email)
 
@@ -587,7 +594,11 @@ def authenticate_user(email, password):
             and user["approval_status"] == "approved"
         )
 
-        if password_valid and account_active:
+        if (
+            user is not None
+            and password_valid
+            and account_active
+        ):
 
             connection.execute(
                 """

@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS support_cases (
 
     description TEXT NOT NULL
         CHECK (
-            length(trim(description)) BETWEEN 1 AND 5000
+            length(trim(description)) BETWEEN 1 AND 30000
         ),
 
     status TEXT NOT NULL DEFAULT 'New'
@@ -276,7 +276,7 @@ CREATE TABLE IF NOT EXISTS internal_notes (
 
     note_text TEXT NOT NULL
         CHECK (
-            length(trim(note_text)) BETWEEN 1 AND 5000
+            length(trim(note_text)) BETWEEN 1 AND 30000
         ),
 
     created_at TEXT NOT NULL

@@ -9,13 +9,15 @@ from flask import abort
 
 from app.db import query_db, transaction
 from app.services.audit_service import record_audit
+from app.services.field_encryption import decrypt_field, encrypt_field
+from app.services.input_validation import has_disallowed_control_characters
 
 
 # Case categories
 CASE_CATEGORIES = (
     "Wellbeing",
     "Academic Support",
-    "Financial Concerns",
+    "Financial Support",
     "Disability Support",
     "Accommodation Issues"
 )
@@ -44,12 +46,21 @@ def validate_case(category, subject, description):
     if not isinstance(description, str):
         description = ""
 
-    if not 1 <= len(subject.strip()) <= 200:
+    if (
+        not 1 <= len(subject.strip()) <= 200
+        or has_disallowed_control_characters(subject)
+    ):
         errors["subject"] = (
             "Subject must contain between 1 and 200 characters."
         )
 
-    if not 1 <= len(description.strip()) <= 5000:
+    if (
+        not 1 <= len(description.strip()) <= 5000
+        or has_disallowed_control_characters(
+            description,
+            allow_whitespace_controls=True
+        )
+    ):
         errors["description"] = (
             "Description must contain between 1 and 5000 characters."
         )
@@ -106,7 +117,7 @@ def create_student_case(
                 student_id,
                 category,
                 subject.strip(),
-                description.strip()
+                encrypt_field(description.strip())
             )
         )
 
@@ -146,7 +157,7 @@ def get_student_cases(student_id):
 # Student case details
 def get_student_case(student_id, case_id):
 
-    return query_db(
+    case = query_db(
         """
         SELECT
             id,
@@ -164,6 +175,12 @@ def get_student_case(student_id, case_id):
         (case_id, student_id),
         one=True
     )
+    if case is None:
+        return None
+
+    case = dict(case)
+    case["description"] = decrypt_field(case["description"])
+    return case
 
 
 # Student dashboard summary
@@ -224,7 +241,7 @@ def get_assigned_cases(staff_id):
 # Staff case details
 def get_assigned_case(staff_id, case_id):
 
-    return query_db(
+    case = query_db(
         """
         SELECT
             c.id,
@@ -248,6 +265,12 @@ def get_assigned_case(staff_id, case_id):
         (case_id, staff_id),
         one=True
     )
+    if case is None:
+        return None
+
+    case = dict(case)
+    case["description"] = decrypt_field(case["description"])
+    return case
 
 
 # Internal notes
@@ -261,7 +284,7 @@ def get_internal_notes(staff_id, case_id):
     if assigned_case is None:
         abort(404)
 
-    return query_db(
+    notes = query_db(
         """
         SELECT
             n.id,
@@ -280,6 +303,12 @@ def get_internal_notes(staff_id, case_id):
         """,
         (case_id,)
     )
+    decrypted_notes = []
+    for note in notes:
+        note = dict(note)
+        note["note_text"] = decrypt_field(note["note_text"])
+        decrypted_notes.append(note)
+    return decrypted_notes
 
 
 # Update assigned case status
@@ -320,7 +349,6 @@ def update_case_status(staff_id, case_id, new_status):
                 closed_at = CASE
                     WHEN ? = 'Closed'
                     THEN CURRENT_TIMESTAMP
-                    ELSE NULL
                 END
 
             WHERE id = ?
@@ -345,7 +373,13 @@ def add_internal_note(staff_id, case_id, note_text):
     if not isinstance(note_text, str):
         return False
 
-    if not 1 <= len(note_text.strip()) <= 5000:
+    if (
+        not 1 <= len(note_text.strip()) <= 5000
+        or has_disallowed_control_characters(
+            note_text,
+            allow_whitespace_controls=True
+        )
+    ):
         return False
 
     with transaction(immediate=True) as connection:
@@ -383,7 +417,7 @@ def add_internal_note(staff_id, case_id, note_text):
             (
                 case_id,
                 staff_id,
-                note_text.strip()
+                encrypt_field(note_text.strip())
             )
         )
 

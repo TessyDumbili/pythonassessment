@@ -61,6 +61,25 @@ def create_app():
             "with at least 32 characters."
         )
 
+    from cryptography.fernet import Fernet
+
+    field_encryption_key = app.config.get(
+        "FIELD_ENCRYPTION_KEY"
+    )
+
+    if not field_encryption_key:
+        raise RuntimeError(
+            "FIELD_ENCRYPTION_KEY must be configured "
+            "with a valid Fernet key."
+        )
+
+    try:
+        Fernet(field_encryption_key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError, TypeError) as error:
+        raise RuntimeError(
+            "FIELD_ENCRYPTION_KEY must be a valid Fernet key."
+        ) from error
+
     # Validate database location
     database_path = Path(
         app.config["DATABASE_PATH"]
@@ -306,7 +325,7 @@ def create_app():
 
     # Request size error
     @app.errorhandler(413)
-    def request_too_large(error):
+    def request_too_large(_error):
 
         return (
             "The submitted request is too large. "
@@ -316,7 +335,7 @@ def create_app():
 
     # Access denied error
     @app.errorhandler(403)
-    def access_denied(error):
+    def access_denied(_error):
 
         return (
             "You do not have permission "
@@ -326,7 +345,7 @@ def create_app():
 
     # Page not found error
     @app.errorhandler(404)
-    def page_not_found(error):
+    def page_not_found(_error):
 
         return (
             "The requested page could not be found.",
@@ -335,7 +354,7 @@ def create_app():
 
     # Server error
     @app.errorhandler(500)
-    def server_error(error):
+    def server_error(_error):
 
         return (
             "An unexpected error occurred. "

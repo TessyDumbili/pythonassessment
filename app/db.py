@@ -18,9 +18,11 @@ def get_db():
             current_app.config["DATABASE_PATH"]
         ).resolve()
 
-        instance_path = Path(
-            current_app.instance_path
-        ).resolve()
+        configured_instance_path = current_app.instance_path
+        if configured_instance_path is None:
+            raise RuntimeError("The Flask instance path is not configured.")
+
+        instance_path = Path(configured_instance_path).resolve()
 
         if database_path.parent != instance_path:
 
@@ -67,7 +69,7 @@ def get_db():
 
 
 # CLOSE DATABASE CONNECTION
-def close_db(error=None):
+def close_db(_error=None):
 
     connection = g.pop(
         "db",
@@ -258,3 +260,7 @@ def init_app(app):
     app.cli.add_command(
         init_db_command
     )
+
+    from .services.field_encryption import init_app as init_field_encryption
+
+    init_field_encryption(app)

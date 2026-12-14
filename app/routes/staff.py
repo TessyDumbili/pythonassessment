@@ -41,13 +41,13 @@ staff_bp = Blueprint(
 @role_required("staff")
 def dashboard():
 
-    assigned_cases = get_assigned_cases(
+    case_list = get_assigned_cases(
         int(current_user.id)
     )
 
     return render_template(
         "staff/dashboard.html",
-        cases=assigned_cases
+        cases=case_list
     )
 
 

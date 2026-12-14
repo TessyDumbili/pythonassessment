@@ -44,13 +44,13 @@ admin_bp = Blueprint(
 @role_required("administrator")
 def dashboard():
 
-    pending_staff = get_pending_staff()
+    pending_staff_accounts = get_pending_staff()
 
     audit_history = get_audit_history()
 
     return render_template(
         "admin/dashboard.html",
-        pending_staff=pending_staff,
+        pending_staff=pending_staff_accounts,
         audit_history=audit_history
     )
 
