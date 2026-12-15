@@ -7,7 +7,6 @@ import click
 
 from flask import current_app, g
 
-
 # DATABASE CONNECTION
 # get_db() opens SQLite and enables foreign keys for the system.
 def get_db():
@@ -249,6 +248,39 @@ def init_db_command():
     )
 
 
+@click.command("migrate-deletion-features")
+def migrate_deletion_features_command():
+    connection = get_db()
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS account_deletion_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'approved', 'rejected')),
+            requested_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            reviewed_by INTEGER,
+            reviewed_at TEXT,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
+            FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE RESTRICT,
+            CHECK (
+                (status = 'pending' AND reviewed_by IS NULL AND reviewed_at IS NULL)
+                OR
+                (status IN ('approved', 'rejected')
+                    AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
+            )
+        )
+    """)
+
+    connection.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_one_pending_deletion_request
+        ON account_deletion_requests(user_id)
+        WHERE status = 'pending'
+    """)
+
+    click.echo("Deletion feature database migration completed.")
+
+
 # DATABASE INTEGRATION
 # Connects the database helpers to the Flask application.
 def init_app(app):
@@ -259,6 +291,10 @@ def init_app(app):
 
     app.cli.add_command(
         init_db_command
+    )
+
+    app.cli.add_command(
+        migrate_deletion_features_command
     )
 
     from .services.field_encryption import init_app as init_field_encryption

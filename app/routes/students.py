@@ -24,9 +24,14 @@ from app.services.case_service import (
     create_student_case,
     get_student_cases,
     get_student_case,
-    get_student_case_summary
+    get_student_case_summary,
+    delete_case
 )
 
+from app.services.account_service import (
+    get_account_deletion_status,
+    request_account_deletion
+)
 
 students_bp = Blueprint(
     "students",
@@ -129,4 +134,55 @@ def case_detail(case_id):
     return render_template(
         "student/case_detail.html",
         case=student_case
+    )
+
+@students_bp.route(
+    "/cases/<int:case_id>/delete",
+    methods=["POST"]
+)
+@role_required("student")
+def delete_student_case(case_id):
+    deleted = delete_case(
+        int(current_user.id),
+        case_id,
+        student_id=int(current_user.id)
+    )
+
+    if not deleted:
+        abort(404)
+
+    flash("Your support case was deleted.", "success")
+    return redirect(url_for("students.cases"))
+
+
+@students_bp.route(
+    "/account",
+    methods=["GET", "POST"]
+)
+@role_required("student")
+def account_settings():
+    user_id = int(current_user.id)
+
+    if request.method == "POST":
+        if request.form.get("confirm_deletion") != "yes":
+            abort(400)
+
+        submitted = request_account_deletion(user_id)
+
+        if submitted:
+            flash(
+                "Your account deletion request was has been submitted for review.",
+                "success"
+            )
+        else:
+            flash(
+                "your request could not be submitted.",
+                "warning"
+            )
+
+        return redirect(url_for("students.account_settings"))
+
+    return render_template(
+        "student/account.html",
+        deletion_status=get_account_deletion_status(user_id)
     )

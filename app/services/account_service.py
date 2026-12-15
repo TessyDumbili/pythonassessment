@@ -3,6 +3,7 @@
 import hmac
 import re
 import sqlite3
+import secrets
 
 from datetime import datetime, timedelta, timezone
 
@@ -276,6 +277,12 @@ def get_active_user(user_id):
         FROM users
         WHERE id = ?
           AND approval_status = 'approved'
+            AND NOT EXISTS (
+            SELECT 1
+            FROM account_deletion_requests AS r
+            WHERE r.user_id = users.id
+              AND r.status = 'approved'
+)
         """,
         (user_id,),
         one=True
@@ -315,6 +322,10 @@ def authenticate_user(email, password):
             SELECT *
             FROM users
             WHERE email = ?
+              AND NOT EXISTS (SELECT 1
+                              FROM account_deletion_requests AS r
+                              WHERE r.user_id = users.id
+                                AND r.status = 'approved')
             """,
             (email,)
         ).fetchone()
@@ -399,3 +410,173 @@ def authenticate_user(email, password):
         )
 
     return None, GENERIC_LOGIN_ERROR
+
+def get_account_deletion_status(user_id):
+    row = query_db(
+        """
+        SELECT status
+        FROM account_deletion_requests
+        WHERE user_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+        """,
+        (user_id,),
+        one=True
+    )
+    return row["status"] if row else None
+
+
+def request_account_deletion(user_id):
+    with transaction(immediate=True) as connection:
+        student = connection.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE id = ?
+              AND role = 'student'
+              AND approval_status = 'approved'
+            """,
+            (user_id,)
+        ).fetchone()
+
+        if student is None:
+            return False
+
+        pending = connection.execute(
+            """
+            SELECT id
+            FROM account_deletion_requests
+            WHERE user_id = ?
+              AND status = 'pending'
+            """,
+            (user_id,)
+        ).fetchone()
+
+        if pending:
+            return False
+
+        connection.execute(
+            """
+            INSERT INTO account_deletion_requests (user_id)
+            VALUES (?)
+            """,
+            (user_id,)
+        )
+
+        record_audit(
+            connection,
+            user_id,
+            "account_deletion_requested",
+            "user",
+            user_id
+        )
+
+    return True
+
+
+def get_pending_account_deletion_requests():
+    return query_db(
+        """
+        SELECT r.id, r.user_id, r.requested_at,
+               u.full_name, u.email
+        FROM account_deletion_requests AS r
+        JOIN users AS u ON u.id = r.user_id
+        WHERE r.status = 'pending'
+        ORDER BY r.id
+        """
+    )
+
+
+def review_account_deletion_request(administrator_id, request_id, decision):
+    if decision not in ("approved", "rejected"):
+        return False
+
+    with transaction(immediate=True) as connection:
+        administrator = connection.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE id = ?
+              AND role = 'administrator'
+              AND approval_status = 'approved'
+            """,
+            (administrator_id,)
+        ).fetchone()
+
+        if administrator is None:
+            return False
+
+        deletion_request = connection.execute(
+            """
+            SELECT r.user_id, u.email
+            FROM account_deletion_requests AS r
+            JOIN users AS u ON u.id = r.user_id
+            WHERE r.id = ?
+              AND r.status = 'pending'
+              AND u.role = 'student'
+              AND u.is_initial_admin = 0
+            """,
+            (request_id,)
+        ).fetchone()
+
+        if deletion_request is None:
+            return False
+
+        user_id = deletion_request["user_id"]
+
+        if decision == "approved":
+            new_email = f"deleted-{user_id}@invalid.local"
+            password_hash = generate_password_hash(
+                secrets.token_urlsafe(48),
+                method="scrypt"
+            )
+
+            connection.execute(
+                """
+                UPDATE users
+                SET full_name = ?,
+                    email = ?,
+                    password_hash = ?
+                WHERE id = ?
+                """,
+                (
+                    f"Deleted account #{user_id}",
+                    new_email,
+                    password_hash,
+                    user_id
+                )
+            )
+
+            connection.execute(
+                "DELETE FROM login_attempts WHERE email = ?",
+                (deletion_request["email"],)
+            )
+            connection.execute(
+                "DELETE FROM password_reset_tokens WHERE user_id = ?",
+                (user_id,)
+            )
+
+            audit_action = "account_anonymized"
+        else:
+            audit_action = "account_deletion_request_rejected"
+
+        connection.execute(
+            """
+            UPDATE account_deletion_requests
+            SET status = ?,
+                reviewed_by = ?,
+                reviewed_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (decision, administrator_id, request_id)
+        )
+
+        record_audit(
+            connection,
+            administrator_id,
+            audit_action,
+            "user",
+            user_id
+        )
+
+    return True

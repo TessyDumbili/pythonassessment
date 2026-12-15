@@ -400,9 +400,35 @@ CREATE INDEX IF NOT EXISTS
 ON password_reset_tokens(user_id);
 
 
--- ==========================================
+-- ACCOUNT DELETION REQUESTS
+
+CREATE TABLE IF NOT EXISTS account_deletion_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'approved', 'rejected')),
+    requested_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_by INTEGER,
+    reviewed_at TEXT,
+
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
+    FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE RESTRICT,
+
+    CHECK (
+        (status = 'pending' AND reviewed_by IS NULL AND reviewed_at IS NULL)
+        OR
+        (status IN ('approved', 'rejected')
+            AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_pending_deletion_request
+ON account_deletion_requests(user_id)
+WHERE status = 'pending';
+
+
 -- INITIAL ADMINISTRATOR BOOTSTRAP
--- ==========================================
+
 
 CREATE TABLE IF NOT EXISTS administrator_bootstrap (
 

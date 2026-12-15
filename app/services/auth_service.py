@@ -46,7 +46,7 @@ LOCKOUT_MINUTES = 15
 
 MIN_PASSWORD_LENGTH = 12
 
-MAX_PASSWORD_LENGTH = 128
+MAX_PASSWORD_LENGTH = 120
 
 
 DUMMY_PASSWORD_HASH = generate_password_hash(
@@ -55,9 +55,7 @@ DUMMY_PASSWORD_HASH = generate_password_hash(
 )
 
 
-# ==========================================
-# TIME UTILITIES
-# ==========================================
+# TIME
 
 def utc_now():
 
@@ -84,9 +82,7 @@ def parse_database_time(value):
     )
 
 
-# ==========================================
 # INPUT VALIDATION
-# ==========================================
 
 def normalize_email(email):
 
@@ -488,9 +484,8 @@ def register_staff(
         }
 
 
-# ==========================================
+
 # ACTIVE USER RETRIEVAL
-# ==========================================
 
 def get_active_user(user_id):
 
@@ -504,17 +499,22 @@ def get_active_user(user_id):
             approval_status,
             is_initial_admin
         FROM users
-        WHERE id = ?
-          AND approval_status = 'approved'
+        WHERE users.id = ?
+          AND users.approval_status = 'approved'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM account_deletion_requests AS r
+            WHERE r.user_id = users.id
+              AND r.status = 'approved'
+  )
         """,
         (user_id,),
         one=True
     )
 
 
-# ==========================================
+
 # LOGIN AUTHENTICATION
-# ==========================================
 
 def authenticate_user(email, password):
 
@@ -574,6 +574,12 @@ def authenticate_user(email, password):
                 is_initial_admin
             FROM users
             WHERE email = ?
+              AND NOT EXISTS (
+                SELECT 1
+                FROM account_deletion_requests AS r
+                WHERE r.user_id = users.id
+                  AND r.status = 'approved'
+  )
             """,
             (email,)
         ).fetchone()

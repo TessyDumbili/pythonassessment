@@ -31,6 +31,7 @@ from app.services.staff_service import (
 
 from app.services.audit_service import get_audit_history
 
+from app.services.case_service import delete_case
 
 admin_bp = Blueprint(
     "admin",
@@ -38,6 +39,10 @@ admin_bp = Blueprint(
     url_prefix="/admin"
 )
 
+from app.services.account_service import (
+    get_pending_account_deletion_requests,
+    review_account_deletion_request
+)
 
 # Administrator dashboard
 @admin_bp.route("/dashboard", methods=["GET"])
@@ -186,4 +191,56 @@ def manage_staff():
         "admin/manage_staff.html",
         staff_accounts=get_staff_accounts(),
         is_initial_admin=current_user.is_initial_admin
+    )
+
+
+@admin_bp.route(
+    "/cases/<int:case_id>/delete",
+    methods=["POST"]
+)
+@role_required("administrator")
+def delete_admin_case(case_id):
+    if request.form.get("confirm_delete") != "yes":
+        abort(400)
+
+    deleted = delete_case(
+        int(current_user.id),
+        case_id
+    )
+
+    if not deleted:
+        abort(404)
+
+    flash("Support case deleted.", "success")
+    return redirect(url_for("admin.assign_cases"))
+
+
+@admin_bp.route(
+    "/account-deletion-requests",
+    methods=["GET", "POST"]
+)
+@role_required("administrator")
+def account_deletion_requests():
+    if request.method == "POST":
+        request_id = request.form.get("request_id", type=int)
+        decision = request.form.get("decision", "")
+
+        if request_id is None or decision not in ("approved", "rejected"):
+            abort(400)
+
+        reviewed = review_account_deletion_request(
+            int(current_user.id),
+            request_id,
+            decision
+        )
+
+        if not reviewed:
+            abort(404)
+
+        flash("Account deletion request reviewed.", "success")
+        return redirect(url_for("admin.account_deletion_requests"))
+
+    return render_template(
+        "admin/account_deletion_requests.html",
+        requests=get_pending_account_deletion_requests()
     )

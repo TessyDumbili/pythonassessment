@@ -430,3 +430,46 @@ def add_internal_note(staff_id, case_id, note_text):
         )
 
     return True
+
+
+def delete_case(actor_id, case_id, student_id=None):
+    with transaction(immediate=True) as connection:
+        case = connection.execute(
+            """
+            SELECT id, student_id
+            FROM support_cases
+            WHERE id = ?
+            """,
+            (case_id,)
+        ).fetchone()
+
+        if case is None:
+            return False
+
+        # If a student is calling, ensure this is their case.
+        if student_id is not None and case["student_id"] != student_id:
+            return False
+
+        # These rows use ON DELETE RESTRICT, so remove them first.
+        connection.execute(
+            "DELETE FROM internal_notes WHERE case_id = ?",
+            (case_id,)
+        )
+        connection.execute(
+            "DELETE FROM case_assignments WHERE case_id = ?",
+            (case_id,)
+        )
+        connection.execute(
+            "DELETE FROM support_cases WHERE id = ?",
+            (case_id,)
+        )
+
+        record_audit(
+            connection,
+            actor_id,
+            "case_deleted",
+            "case",
+            case_id
+        )
+
+    return True

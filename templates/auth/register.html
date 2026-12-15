@@ -40,7 +40,7 @@
 
             <!-- Explains that staff accounts need administrator approval. -->
             <div class="alert alert-info" role="status">
-                accounts pending until approved.
+                you will be able to access the system once your registration has been approved.
             </div>
 
         {% endif %}
@@ -149,7 +149,7 @@
                     id="password"
                     name="password"
                     minlength="12"
-                    maxlength="128"
+                    maxlength="120"
                     autocomplete="new-password"
                     required
                     {% if errors.get("password") %}
@@ -219,11 +219,6 @@
                 <div class="action-panel section-spacing">
 
                     <h2>Initial Administrator Setup</h2>
-
-                    <p class="help-text">
-                        This option is available only during
-                        the first system setup.
-                    </p>
 
                     <div class="checkbox-group">
 

@@ -208,7 +208,12 @@ def create_app():
             {
                 "label": "Submit Case",
                 "endpoint": "students.submit_case"
+            },
+            {
+                "label": "Account Settings",
+                "endpoint": "students.account_settings"
             }
+
         ]
 
         staff_links = [
@@ -246,6 +251,10 @@ def create_app():
             {
                 "label": "Manage Staff",
                 "endpoint": "admin.manage_staff"
+            },
+            {
+                "label": "Deletion Requests",
+                "endpoint": "admin.account_deletion_requests"
             }
         ]
 

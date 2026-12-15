@@ -78,6 +78,15 @@
 
         {% endif %}
 
+    <form
+    method="POST"
+    action="{{ url_for('students.delete_student_case', case_id=case.id) }}"
+    onsubmit="return confirm('Delete this case and its staff notes? This cannot be undone.');"
+>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-outline">Delete Case</button>
+</form>
+
     </div>
 
 </section>

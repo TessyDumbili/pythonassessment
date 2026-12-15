@@ -278,7 +278,7 @@ class StudentSupportTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_legacy_case_text_migration_is_idempotent(self):
+    def test_legacy_case_text_migration_is_unchanged(self):
         """Existing plaintext case text is encrypted without losing readability."""
         student_id = self.create_user("student@example.test", "student")
         case_id = self.create_case(student_id)
@@ -453,6 +453,170 @@ class StudentSupportTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login", response.headers["Location"])
+
+
+    def test_student_can_delete_own_case_and_related_records(self):
+        """Deleting a case also removes its notes and assignments."""
+        student_id = self.create_user("student@example.test", "student")
+        staff_id = self.create_user(
+            "staff@example.test",
+            "staff",
+            approval_status="approved",
+        )
+        case_id = self.create_case(student_id)
+
+        with self.app.app_context():
+            get_db().execute(
+                """
+                INSERT INTO case_assignments
+                (case_id, staff_id, assigned_by)
+                VALUES (?, ?, ?)
+                """,
+                (case_id, staff_id, self.admin_id),
+            )
+            get_db().execute(
+                """
+                INSERT INTO internal_notes (case_id, author_id, note_text)
+                VALUES (?, ?, ?)
+                """,
+                (case_id, staff_id, "Test note to be deleted."),
+            )
+
+        self.sign_in("student@example.test")
+        response = self.client.post(
+            f"/student/cases/{case_id}/delete"
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        with self.app.app_context():
+            connection = get_db()
+            self.assertIsNone(connection.execute(
+                "SELECT id FROM support_cases WHERE id = ?",
+                (case_id,),
+            ).fetchone())
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM internal_notes WHERE case_id = ?",
+                (case_id,),
+            ).fetchone()[0], 0)
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM case_assignments WHERE case_id = ?",
+                (case_id,),
+            ).fetchone()[0], 0)
+            self.assertIsNotNone(connection.execute(
+                """
+                SELECT id FROM audit_events
+                WHERE action = 'case_deleted'
+                  AND actor_id = ?
+                  AND target_id = ?
+                """,
+                (student_id, case_id),
+            ).fetchone())
+
+
+    def test_student_cannot_delete_another_students_case(self):
+        """A student cannot delete a case owned by someone else."""
+        owner_id = self.create_user("owner@example.test", "student")
+        self.create_user("other@example.test", "student")
+        case_id = self.create_case(owner_id)
+
+        self.sign_in("other@example.test")
+        response = self.client.post(
+            f"/student/cases/{case_id}/delete"
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        with self.app.app_context():
+            self.assertIsNotNone(get_db().execute(
+                "SELECT id FROM support_cases WHERE id = ?",
+                (case_id,),
+            ).fetchone())
+
+
+    def test_administrator_can_delete_a_case(self):
+        """An administrator can delete a case using the admin route."""
+        student_id = self.create_user("student@example.test", "student")
+        case_id = self.create_case(student_id)
+
+        self.sign_in("admin@example.test")
+        response = self.client.post(
+            f"/admin/cases/{case_id}/delete",
+            data={"confirm_delete": "yes"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        with self.app.app_context():
+            connection = get_db()
+            self.assertIsNone(connection.execute(
+                "SELECT id FROM support_cases WHERE id = ?",
+                (case_id,),
+            ).fetchone())
+            self.assertIsNotNone(connection.execute(
+                """
+                SELECT id FROM audit_events
+                WHERE action = 'case_deleted'
+                  AND actor_id = ?
+                  AND target_id = ?
+                """,
+                (self.admin_id, case_id),
+            ).fetchone())
+
+
+    def test_student_can_request_account_deletion_and_admin_can_approve(self):
+        """Admin approval anonymises the student and prevents future login."""
+        student_id = self.create_user("student@example.test", "student")
+
+        self.sign_in("student@example.test")
+        response = self.client.post(
+            "/student/account",
+            data={"confirm_deletion": "yes"},
+        )
+        self.assertEqual(response.status_code, 302)
+
+        with self.app.app_context():
+            deletion_request = get_db().execute(
+                """
+                SELECT id FROM account_deletion_requests
+                WHERE user_id = ? AND status = 'pending'
+                """,
+                (student_id,),
+            ).fetchone()
+
+        self.assertIsNotNone(deletion_request)
+
+        self.client.post("/logout")
+        self.sign_in("admin@example.test")
+        response = self.client.post(
+            "/admin/account-deletion-requests",
+            data={
+                "request_id": deletion_request["id"],
+                "decision": "approved",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+
+        with self.app.app_context():
+            connection = get_db()
+            user = connection.execute(
+                "SELECT full_name, email FROM users WHERE id = ?",
+                (student_id,),
+            ).fetchone()
+            request_row = connection.execute(
+                """
+                SELECT status FROM account_deletion_requests
+                WHERE id = ?
+                """,
+                (deletion_request["id"],),
+            ).fetchone()
+
+            self.assertEqual(user["full_name"], f"Deleted account #{student_id}")
+            self.assertEqual(user["email"], f"deleted-{student_id}@invalid.local")
+            self.assertEqual(request_row["status"], "approved")
+
+            from app.services.auth_service import get_active_user
+            self.assertIsNone(get_active_user(student_id))
 
 
 if __name__ == "__main__":
