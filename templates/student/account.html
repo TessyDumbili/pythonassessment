@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Account Settings{% endblock %}
+{% block content %}
+<section class="page-section">
+    <div class="card">
+        <h1>Account Settings</h1>
+
+        {% if deletion_status == "pending" %}
+            <p>Your account deletion request is awaiting review.</p>
+        {% elif deletion_status == "approved" %}
+            <p>Your account has been deleted.</p>
+        {% elif deletion_status == "rejected" %}
+            <p>Your account deletion request was rejected.</p>
+        {% endif %}
+
+        <p>
+            An approved request will delete your account.
+            Your support cases, notes, and audit history are kept anonymously .
+        </p>
+
+        {% if deletion_status != "pending" and deletion_status != "approved" %}
+        <form method="POST" action="{{ url_for('students.account_settings') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="confirm_deletion" value="yes">
+            <button
+                type="submit"
+                class="btn btn-outline"
+                onclick="return confirm('do you want to request for your account to be deleted?');"
+            >
+                Request Account Deletion
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
