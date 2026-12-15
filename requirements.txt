@@ -1,0 +1,9 @@
+Flask
+Flask-Login
+Flask-WTF
+python-dotenv
+click
+email-validator
+idna
+cryptography
+werkzeug
