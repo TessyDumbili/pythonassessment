@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Account Deletion Requests{% endblock %}
+{% block content %}
+<section class="page-section">
+    <h1>Account Deletion Requests</h1>
+
+    {% if requests %}
+        {% for item in requests %}
+        <article class="case-card">
+            <h2>{{ item.full_name }}</h2>
+            <p>{{ item.email }}</p>
+            <p>Requested: {{ item.requested_at }}</p>
+
+            <form method="POST" action="{{ url_for('admin.account_deletion_requests') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="request_id" value="{{ item.id }}">
+
+                <button
+                    class="btn btn-primary"
+                    name="decision"
+                    value="approved"
+                    type="submit"
+                    onclick="return confirm('Delete this account');"
+                >
+                    Approve and Anonymise
+                </button>
+
+                <button
+                    class="btn btn-outline"
+                    name="decision"
+                    value="rejected"
+                    type="submit"
+                >
+                    Reject
+                </button>
+            </form>
+        </article>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <h2>No Pending Requests</h2>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
