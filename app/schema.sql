@@ -1,5 +1,3 @@
-
-
 PRAGMA foreign_keys = ON;
 
 
@@ -253,15 +251,14 @@ CREATE TABLE IF NOT EXISTS case_assignments (
 
 
 CREATE UNIQUE INDEX IF NOT EXISTS
-    idx_active_case_assignment
-ON case_assignments(case_id)
+    idx_active_staff_per_case
+ON case_assignments(case_id, staff_id)
 WHERE ended_at IS NULL;
 
 
 CREATE INDEX IF NOT EXISTS
     idx_assignments_staff
 ON case_assignments(staff_id, ended_at);
-
 
 
 -- INTERNAL STAFF NOTES
@@ -296,7 +293,6 @@ CREATE TABLE IF NOT EXISTS internal_notes (
 CREATE INDEX IF NOT EXISTS
     idx_notes_case
 ON internal_notes(case_id);
-
 
 
 -- AUDIT EVENTS
@@ -365,9 +361,7 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 );
 
 
-
 -- PASSWORD RESET TOKENS
-
 
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
 
@@ -422,13 +416,13 @@ CREATE TABLE IF NOT EXISTS account_deletion_requests (
     )
 );
 
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_one_pending_deletion_request
 ON account_deletion_requests(user_id)
 WHERE status = 'pending';
 
 
 -- INITIAL ADMINISTRATOR BOOTSTRAP
-
 
 CREATE TABLE IF NOT EXISTS administrator_bootstrap (
 
@@ -464,12 +458,10 @@ AND (
 )
 
 BEGIN
-
     SELECT RAISE(
         ABORT,
         'Initial administrator identity cannot be changed'
     );
-
 END;
 
 
@@ -481,12 +473,10 @@ BEFORE DELETE ON users
 WHEN OLD.is_initial_admin = 1
 
 BEGIN
-
     SELECT RAISE(
         ABORT,
         'Initial administrator cannot be deleted'
     );
-
 END;
 
 
@@ -496,12 +486,10 @@ CREATE TRIGGER IF NOT EXISTS
 BEFORE DELETE ON administrator_bootstrap
 
 BEGIN
-
     SELECT RAISE(
         ABORT,
         'Administrator bootstrap record cannot be deleted'
     );
-
 END;
 
 
@@ -511,10 +499,8 @@ CREATE TRIGGER IF NOT EXISTS
 BEFORE UPDATE ON administrator_bootstrap
 
 BEGIN
-
     SELECT RAISE(
         ABORT,
         'Administrator bootstrap record cannot be modified'
     );
-
 END;
