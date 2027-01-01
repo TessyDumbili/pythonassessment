@@ -1,55 +1,53 @@
 {% extends "base.html" %}
+
 {% block title %}Case Assignments{% endblock %}
+
 {% block content %}
 <section class="page-section">
-    <div class="page-heading"><div>
-        <h1>Case Assignments</h1>
-    </div><a class="btn btn-outline" href="{{ url_for('admin.dashboard') }}">Dashboard</a></div>
+
+    <div class="page-heading">
+        <div>
+            <h1>Case Assignments</h1>
+            <p>View cases and manage staff assignments.</p>
+        </div>
+        <a class="btn btn-outline" href="{{ url_for('admin.dashboard') }}"> Dashboard</a>
+    </div>
+
     {% if cases %}
         <div class="case-list">
-        {% for case in cases %}
-            <article class="case-card">
-                <h2>Case #{{ case.id }}: {{ case.subject }}</h2>
-                <p><strong>Category:</strong> {{ case.category }}</p>
-                <p><strong>Student:</strong> {{ case.student_name }}</p>
-                <p><strong>Status:</strong> {{ case.status }}</p>
-                <a class="btn btn-primary" href="{{ url_for('admin.case_detail', case_id=case.id) }}">
-                View Case and Manage Staff</a>
-             </article>
-        {% endfor %}
-            {% if approved_staff %}
-            <form method="POST" action="{{ url_for('admin.assign_cases') }}" class="action-panel">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="case_id" value="{{ case.id }}">
-                <div class="form-group">
-                    <label for="staff_{{ case.id }}">
-                        Assign to Approved Staff
-                    </label>
-                    <select id="staff_{{ case.id }}" name="staff_ids" required>
-                        <option value="">Select staff member</option>
-                        {% for staff_member in approved_staff %}
-                        <option value="{{ staff_member.id }}" {% if staff_member.id == case.staff_id %}selected{% endif %}>{{ staff_member.full_name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <button type="submit" class="btn btn-primary">Save Assignment</button>
-            </form>
-            {% else %}
-                <p class="help-text">No approved staff members available for assignment.</p>
-            {% endif %}
-            <form method="POST" action="{{ url_for('admin.delete_admin_case', case_id=case.id) }}"
-            onsubmit="return confirm('Permanently delete this case, its notes, and assignments?');">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="confirm_delete" value="yes">
-                <button type="submit" class="btn btn-outline">Delete Case</button>
-            </form>
-        </article>
-        {% endfor %}
+
+            {% for case in cases %}
+                <article class="case-card">
+
+                    <h2>Case #{{ case.id }}: {{ case.subject }}</h2>
+                    <p><strong>Category:</strong> {{ case.category }}</p>
+                    <p><strong>Student:</strong> {{ case.student_name }}</p>
+                    <p><strong>Status:</strong> {{ case.status }}</p>
+
+                    <a class="btn btn-primary" href="{{ url_for('admin.case_detail', case_id=case.id) }}">
+                        View Case and Manage Staff</a>
+
+                    <form method="POST"
+                          action="{{ url_for('admin.delete_admin_case', case_id=case.id) }}"
+                          onsubmit="return confirm('Permanently delete this case, its notes, and assignments?');">
+
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="confirm_delete" value="yes">
+                        <button type="submit" class="btn btn-outline"> Delete Case</button>
+                    </form>
+
+                </article>
+            {% endfor %}
         </div>
+
     {% else %}
+
         <div class="empty-state">
             <h2>No Cases Available</h2>
+            <p>There are currently no student support cases to manage.</p>
         </div>
+
     {% endif %}
+
 </section>
 {% endblock %}
