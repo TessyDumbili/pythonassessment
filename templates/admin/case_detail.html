@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Case {{ case.id }}{% endblock %}
+
+{% block content %}
+<h1>Case {{ case.id }}</h1>
+
+<p><strong>Student:</strong> {{ case.student_name }}</p>
+<p><strong>Category:</strong> {{ case.category }}</p>
+<p><strong>Subject:</strong> {{ case.subject }}</p>
+<p><strong>Status:</strong> {{ case.status }}</p>
+<p>{{ case.description }}</p>
+
+<h2>Assigned staff</h2>
+<form method="post"
+      action="{{ url_for('admin.assign_case_staff', case_id=case.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    {% for member in staff %}
+        <label>
+            <input type="checkbox"
+                   name="staff_ids"
+                   value="{{ member.id }}"
+                   {% if member.id in assigned_ids %}checked{% endif %}>
+            {{ member.full_name }}
+        </label>
+    {% else %}
+        <p>No approved staff accounts available.</p>
+    {% endfor %}
+
+    <button type="submit">Save staff assignments</button>
+</form>
+
+<h2>Internal staff notes</h2>
+{% for note in case.internal_notes %}
+    <article>
+        <p>{{ note.note_text }}</p>
+        <p>Added by {{ note.author }} on {{ note.created_at }}</p>
+    </article>
+{% else %}
+    <p>No internal notes have been added.</p>
+{% endfor %}
+{% endblock %}

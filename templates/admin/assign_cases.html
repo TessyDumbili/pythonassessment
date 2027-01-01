@@ -8,13 +8,15 @@
     {% if cases %}
         <div class="case-list">
         {% for case in cases %}
-        <article class="case-card">
-            <div>
+            <article class="case-card">
                 <h2>Case #{{ case.id }}: {{ case.subject }}</h2>
-                <p><strong>Category:</strong> {{ case.category }} | <strong>Student:</strong> {{ case.student_name }}</p>
-                <p><span class="status-badge status-{{ case.status|lower|replace(' ', '-') }}">{{ case.status }}</span></p>
-                <p><strong>Currently Assigned:</strong> {{ case.assigned_staff or 'Unassigned' }}</p>
-            </div>
+                <p><strong>Category:</strong> {{ case.category }}</p>
+                <p><strong>Student:</strong> {{ case.student_name }}</p>
+                <p><strong>Status:</strong> {{ case.status }}</p>
+                <a class="btn btn-primary" href="{{ url_for('admin.case_detail', case_id=case.id) }}">
+                View Case and Manage Staff</a>
+             </article>
+        {% endfor %}
             {% if approved_staff %}
             <form method="POST" action="{{ url_for('admin.assign_cases') }}" class="action-panel">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -23,7 +25,7 @@
                     <label for="staff_{{ case.id }}">
                         Assign to Approved Staff
                     </label>
-                    <select id="staff_{{ case.id }}" name="staff_id" required>
+                    <select id="staff_{{ case.id }}" name="staff_ids" required>
                         <option value="">Select staff member</option>
                         {% for staff_member in approved_staff %}
                         <option value="{{ staff_member.id }}" {% if staff_member.id == case.staff_id %}selected{% endif %}>{{ staff_member.full_name }}</option>

@@ -9,9 +9,26 @@
         <div class="dashboard-card"><span class="card-value">{{ pending_staff|length }}</span><span class="card-label">Pending Staff Registrations</span></div>
     </div>
     <div class="card-grid section-spacing">
-        <div class="action-panel"><h2>Staff Approvals</h2><p>Review pending staff registration requests.</p><a class="btn btn-primary" href="{{ url_for('admin.pending_staff') }}">Review Staff</a></div>
+        <div class="action-panel">
+            <h2>Staff Approvals</h2><p>Review pending staff registration requests.</p>
+            <a class="btn btn-primary" href="{{ url_for('admin.pending_staff') }}">Review Staff</a>
+        </div>
         <div class="action-panel"><h2>Case Assignments</h2><p>Assign and reassign cases to approved staff.</p><a class="btn btn-primary" href="{{ url_for('admin.assign_cases') }}">Manage Assignments</a></div>
         <div class="action-panel"><h2>Staff Accounts</h2><p>View staff accounts and permitted role actions.</p><a class="btn btn-primary" href="{{ url_for('admin.manage_staff') }}">Manage Staff</a></div>
+    </div>
+    <div class="card section-spacing">
+        <h2>Support Cases</h2>
+        {% for case in cases %}
+            <article class="case-card">
+                <h3>Case #{{ case.id }} — {{ case.subject }}</h3>
+                <p>Category: {{ case.category }}</p>
+                <p>Status: {{ case.status }}</p>
+                <a class="btn btn-primary" href="{{ url_for('admin.case_detail', case_id=case.id) }}">
+                View Case and Internal Notes </a>
+            </article>
+        {% else %}
+            <p>No  cases available.</p>
+        {% endfor %}
     </div>
     <div class="card section-spacing">
         <h2>Recent Audit Events</h2>
