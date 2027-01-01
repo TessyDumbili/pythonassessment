@@ -473,3 +473,176 @@ def delete_case(actor_id, case_id, student_id=None):
         )
 
     return True
+def get_admin_cases():
+    """List cases for the admin dashboard."""
+    return query_db(
+        """
+        SELECT
+            c.id,
+            c.student_id,
+            u.full_name AS student_name,
+            c.category,
+            c.subject,
+            c.status,
+            c.created_at,
+            c.updated_at
+        FROM support_cases AS c
+        JOIN users AS u ON u.id = c.student_id
+        ORDER BY c.updated_at DESC, c.id DESC
+        """
+    )
+
+
+def get_admin_case_detail(case_id):
+    """Fetch a case and its internal notes for an authorized admin route."""
+    case = query_db(
+        """
+        SELECT
+            c.id,
+            c.student_id,
+            u.full_name AS student_name,
+            c.category,
+            c.subject,
+            c.description,
+            c.status,
+            c.created_at,
+            c.updated_at,
+            c.closed_at
+        FROM support_cases AS c
+        JOIN users AS u ON u.id = c.student_id
+        WHERE c.id = ?
+        """,
+        (case_id,),
+        one=True,
+    )
+
+    if case is None:
+        return None
+
+    case = dict(case)
+    case["description"] = decrypt_field(case["description"])
+
+    notes = query_db(
+        """
+        SELECT
+            n.id,
+            n.note_text,
+            n.created_at,
+            u.full_name AS author
+        FROM internal_notes AS n
+        JOIN users AS u ON u.id = n.author_id
+        WHERE n.case_id = ?
+        ORDER BY n.created_at DESC, n.id DESC
+        """,
+        (case_id,),
+    )
+
+    case["internal_notes"] = [
+        {
+            **dict(note),
+            "note_text": decrypt_field(note["note_text"]),
+        }
+        for note in notes
+    ]
+
+    return case
+
+def replace_case_staff_assignments(admin_id, case_id, staff_ids):
+    """Set the active staff team for a case; caller must authorize admin."""
+    try:
+        requested_ids = {int(staff_id) for staff_id in staff_ids}
+    except (TypeError, ValueError):
+        return False, "Select valid staff accounts."
+
+    if not requested_ids:
+        return False, "Select at least one staff member."
+
+    with transaction(immediate=True) as connection:
+        admin = connection.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE id = ?
+              AND role = 'administrator'
+              AND approval_status = 'approved'
+            """,
+            (admin_id,),
+        ).fetchone()
+
+        case = connection.execute(
+            "SELECT id FROM support_cases WHERE id = ?",
+            (case_id,),
+        ).fetchone()
+
+        if admin is None or case is None:
+            return False, "The assignment could not be completed."
+
+        placeholders = ",".join("?" for _ in requested_ids)
+        valid_staff = connection.execute(
+            f"""
+            SELECT id
+            FROM users
+            WHERE role = 'staff'
+              AND approval_status = 'approved'
+              AND id IN ({placeholders})
+            """,
+            tuple(requested_ids),
+        ).fetchall()
+
+        valid_ids = {row["id"] for row in valid_staff}
+        if valid_ids != requested_ids:
+            return False, "Select only active, approved staff accounts."
+
+        current_rows = connection.execute(
+            """
+            SELECT id, staff_id
+            FROM case_assignments
+            WHERE case_id = ?
+              AND ended_at IS NULL
+            """,
+            (case_id,),
+        ).fetchall()
+
+        current_ids = {row["staff_id"] for row in current_rows}
+
+        # End assignments removed from the selected team.
+        for row in current_rows:
+            if row["staff_id"] not in requested_ids:
+                connection.execute(
+                    """
+                    UPDATE case_assignments
+                    SET ended_at = CURRENT_TIMESTAMP,
+                        ended_by = ?
+                    WHERE id = ?
+                    """,
+                    (admin_id, row["id"]),
+                )
+
+        # Add only staff members who are not already assigned.
+        for staff_id in requested_ids - current_ids:
+            cursor = connection.execute(
+                """
+                INSERT INTO case_assignments
+                    (case_id, staff_id, assigned_by)
+                VALUES (?, ?, ?)
+                """,
+                (case_id, staff_id, admin_id),
+            )
+
+            record_audit(
+                connection,
+                admin_id,
+                "case_staff_assigned",
+                "assignment",
+                cursor.lastrowid,
+            )
+
+        record_audit(
+            connection,
+            admin_id,
+            "case_assignment_team_updated",
+            "case",
+            case_id,
+        )
+
+    return True, None
