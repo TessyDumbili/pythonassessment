@@ -19,6 +19,10 @@
         </article>
         {% endfor %}
         </div>
-    {% else %}<div class="empty-state"><h2>No Pending Registrations</h2><p>There are no staff registrations awaiting a decision.</p></div>{% endif %}
+    {% else %}
+        <div class="empty-state">
+            <h2>No Pending Registrations</h2><p>There are no new staff registrations.</p>
+        </div>
+    {% endif %}
 </section>
 {% endblock %}
